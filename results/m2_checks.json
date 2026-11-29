@@ -1,0 +1,330 @@
+{
+ "ckpt": "checkpoints/wm_none.pt",
+ "data": "data/val.npz",
+ "bars": {
+  "params_lt_2M": {
+   "value": 780299,
+   "bar": "< 2,000,000",
+   "pass": true
+  },
+  "no_dead_dim": {
+   "value": 0.8920435303018648,
+   "bar": "min/median per-dim std > 0.1",
+   "pass": true
+  },
+  "effective_rank": {
+   "value": 44.399717279204836,
+   "bar": ">= 10 of 64",
+   "pass": true
+  },
+  "pos_mae_cells": {
+   "value": 0.8336165951793438,
+   "baseline": 2.5539131849818646,
+   "bar": "< 1.0 cell and clearly better than baseline",
+   "pass": true
+  },
+  "room_accuracy": {
+   "value": 0.9989108910891089,
+   "baseline": 0.4894059405940594,
+   "bar": "> 0.95",
+   "pass": true
+  },
+  "one_step_below_copy_last": {
+   "value": 0.1193565535517183,
+   "copy_last": 1.8493288785191682,
+   "bar": "model MSE < copy-last MSE",
+   "pass": true
+  },
+  "one_step_below_copy_last_on_moved": {
+   "value": 0.12880613675925173,
+   "copy_last": 2.000896812030477,
+   "bar": "model MSE < copy-last MSE on steps where the agent moved (extra)",
+   "pass": true
+  },
+  "content_key_inner3x3": {
+   "value": 0.9692856926142053,
+   "probe": "mlp",
+   "linear": 0.8878073200578485,
+   "mlp": 0.9692856926142053,
+   "bar": ">= 0.9 balanced accuracy (best of linear / MLP probe)",
+   "pass": true
+  },
+  "content_key_in_view": {
+   "value": 0.9214429581333172,
+   "probe": "mlp",
+   "linear": 0.6821141157444695,
+   "mlp": 0.9214429581333172,
+   "bar": ">= 0.9 balanced accuracy (best of linear / MLP probe)",
+   "pass": true
+  },
+  "content_rug_present_inner8": {
+   "value": 0.998474045901245,
+   "probe": "linear",
+   "linear": 0.998474045901245,
+   "mlp": 0.9928392559050678,
+   "bar": ">= 0.9 balanced accuracy (best of linear / MLP probe)",
+   "pass": true
+  },
+  "train_minutes_lt_15": {
+   "value": 8.609482435385386,
+   "total_minutes": 8.675253613789875,
+   "source": "results/train_none.json",
+   "bar": "< 15 min",
+   "pass": true
+  }
+ },
+ "all_pass": true,
+ "collapse": {
+  "z_std_per_dim": [
+   1.0649,
+   1.0325,
+   1.0188,
+   1.1268,
+   0.9853,
+   1.0444,
+   1.0591,
+   0.965,
+   0.9943,
+   1.0445,
+   0.9647,
+   1.1045,
+   1.0237,
+   1.0703,
+   0.9969,
+   0.9804,
+   1.1108,
+   1.0348,
+   1.1464,
+   1.0755,
+   1.0738,
+   1.0911,
+   1.0924,
+   0.9176,
+   1.0561,
+   1.0512,
+   0.966,
+   0.9831,
+   1.0669,
+   1.0287,
+   0.9926,
+   1.0672,
+   1.002,
+   1.0641,
+   1.0967,
+   0.9179,
+   0.9946,
+   1.0549,
+   1.0941,
+   1.017,
+   1.0455,
+   1.0383,
+   1.0606,
+   1.0408,
+   1.1107,
+   0.9562,
+   1.0406,
+   0.9519,
+   0.9718,
+   0.9408,
+   1.0289,
+   0.9917,
+   1.0281,
+   0.9174,
+   1.0108,
+   0.9921,
+   0.9454,
+   0.9572,
+   1.0151,
+   0.9858,
+   0.9718,
+   1.0482,
+   0.9371,
+   0.9811
+  ],
+  "z_std_min": 0.9173746398968481,
+  "z_std_median": 1.0283967191448733,
+  "z_std_min_over_median": 0.8920435303018648,
+  "effective_rank": 44.399717279204836,
+  "z_dim": 64,
+  "z_mean_abs_max": 0.07323877169446337
+ },
+ "probes": {
+  "split": {
+   "fit_episodes": 100,
+   "test_episodes": 100,
+   "fit_frames": 10100,
+   "test_frames": 10100
+  },
+  "agent_pos": {
+   "r2_x": 0.9104484602714097,
+   "r2_y": 0.8162112553548994,
+   "mae_x": 0.6954636210494574,
+   "mae_y": 0.9717695693092182,
+   "mae_cells": 0.8336165951793438,
+   "mean_euclid_err_cells": 1.331037417575145,
+   "frac_rounded_exact": 0.16445544554455446,
+   "baseline_mae_cells": 2.5539131849818646,
+   "baseline_r2": [
+    -0.019474607494513796,
+    -0.013232730706109974
+   ]
+  },
+  "room_id": {
+   "accuracy": 0.9989108910891089,
+   "balanced_accuracy": 0.9633333333333334,
+   "baseline_accuracy": 0.4894059405940594,
+   "baseline_balanced_accuracy": 0.3333333333333333
+  },
+  "key_visible": {
+   "accuracy": 0.7313861386138614,
+   "balanced_accuracy": 0.7223370922905737,
+   "baseline_accuracy": 0.7420792079207921,
+   "baseline_balanced_accuracy": 0.5
+  }
+ },
+ "content_probes": {
+  "label_crop_mismatches": 0,
+  "probe_epochs": 40,
+  "linear": {
+   "key_under_agent": {
+    "bal_acc": 0.9773757936108032,
+    "prevalence": 0.017524752765893936
+   },
+   "key_inner3x3": {
+    "bal_acc": 0.8878073200578485,
+    "prevalence": 0.10999999940395355
+   },
+   "key_in_view": {
+    "bal_acc": 0.6821141157444695,
+    "prevalence": 0.2579208016395569
+   },
+   "centre": {
+    "rug_present_bal_acc": 0.9941459678301783,
+    "rug_present_prevalence": 0.09514851485148515,
+    "wall_bal_acc": NaN,
+    "wall_prevalence": 0.0,
+    "key_bal_acc": 1.0,
+    "key_prevalence": 0.017524752475247526,
+    "rug_colour_acc_given_rug": 0.9469302809573361
+   },
+   "inner8": {
+    "rug_present_bal_acc": 0.998474045901245,
+    "rug_present_prevalence": 0.06967821782178218,
+    "wall_bal_acc": 0.9980169108745198,
+    "wall_prevalence": 0.24879950495049505,
+    "key_bal_acc": 0.9998685540870256,
+    "key_prevalence": 0.01155940594059406,
+    "rug_colour_acc_given_rug": 0.9600355239786856
+   },
+   "outer16": {
+    "rug_present_bal_acc": 0.9858525113837312,
+    "rug_present_prevalence": 0.05843440594059406,
+    "wall_bal_acc": 0.9928655163229874,
+    "wall_prevalence": 0.22120049504950495,
+    "key_bal_acc": 0.9699409131395718,
+    "key_prevalence": 0.009245049504950495,
+    "rug_colour_acc_given_rug": 0.8818172191040983
+   }
+  },
+  "mlp": {
+   "key_under_agent": {
+    "bal_acc": 1.0,
+    "prevalence": 0.017524752765893936
+   },
+   "key_inner3x3": {
+    "bal_acc": 0.9692856926142053,
+    "prevalence": 0.10999999940395355
+   },
+   "key_in_view": {
+    "bal_acc": 0.9214429581333172,
+    "prevalence": 0.2579208016395569
+   },
+   "centre": {
+    "rug_present_bal_acc": 1.0,
+    "rug_present_prevalence": 0.09514851485148515,
+    "wall_bal_acc": NaN,
+    "wall_prevalence": 0.0,
+    "key_bal_acc": 1.0,
+    "key_prevalence": 0.017524752475247526,
+    "rug_colour_acc_given_rug": 0.9687825182101977
+   },
+   "inner8": {
+    "rug_present_bal_acc": 0.9928392559050678,
+    "rug_present_prevalence": 0.06967821782178218,
+    "wall_bal_acc": 0.9969433301847326,
+    "wall_prevalence": 0.24879950495049505,
+    "key_bal_acc": 0.9681481949827828,
+    "key_prevalence": 0.01155940594059406,
+    "rug_colour_acc_given_rug": 0.9385435168738899
+   },
+   "outer16": {
+    "rug_present_bal_acc": 0.9691358899936235,
+    "rug_present_prevalence": 0.05843440594059406,
+    "wall_bal_acc": 0.9914217219318393,
+    "wall_prevalence": 0.22120049504950495,
+    "key_bal_acc": 0.9280343143043168,
+    "key_prevalence": 0.009245049504950495,
+    "rug_colour_acc_given_rug": 0.8643439584877687
+   }
+  }
+ },
+ "one_step": {
+  "latent_var_per_dim": 1.0484182302005935,
+  "all": {
+   "n": 20000,
+   "mse_model": 0.1193565535517183,
+   "mse_copy_last": 1.8493288785191682,
+   "ratio_model_over_copy": 0.06454046921458982,
+   "frac_steps_model_better": 0.9035
+  },
+  "moved": {
+   "n": 18485,
+   "mse_model": 0.12880613675925173,
+   "mse_copy_last": 2.000896812030477,
+   "ratio_model_over_copy": 0.06437420259995386,
+   "frac_steps_model_better": 0.9775493643494726
+  },
+  "not_moved": {
+   "n": 1515,
+   "mse_model": 0.004059163722506922,
+   "mse_copy_last": 0.0,
+   "ratio_model_over_copy": null,
+   "frac_steps_model_better": 0.0
+  },
+  "first_visit": {
+   "n": 7687,
+   "mse_model": 0.13404720424234481,
+   "mse_copy_last": 1.979124958317059,
+   "ratio_model_over_copy": 0.06773054105503845,
+   "frac_steps_model_better": 0.9777546507089891
+  },
+  "revisit": {
+   "n": 10798,
+   "mse_model": 0.1250750675110079,
+   "mse_copy_last": 2.016396000722369,
+   "ratio_model_over_copy": 0.062029019828545605,
+   "frac_steps_model_better": 0.9774032228190406
+  },
+  "stay_action": {
+   "n": 1088,
+   "mse_model": 0.0008411182045656775,
+   "mse_copy_last": 0.0,
+   "ratio_model_over_copy": null,
+   "frac_steps_model_better": 0.0
+  },
+  "wall_bump": {
+   "n": 427,
+   "mse_model": 0.012258773847846674,
+   "mse_copy_last": 0.0,
+   "ratio_model_over_copy": null,
+   "frac_steps_model_better": 0.0
+  },
+  "t_ge_1": {
+   "n": 19800,
+   "mse_model": 0.1192840318378972,
+   "mse_copy_last": 1.8470929954539397,
+   "ratio_model_over_copy": 0.06457933202685448,
+   "frac_steps_model_better": 0.9036868686868686
+  }
+ }
+}
