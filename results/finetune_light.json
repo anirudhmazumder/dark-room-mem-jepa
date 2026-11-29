@@ -1,0 +1,309 @@
+{
+ "question": "does more predictor-only training on frozen latents make the light move? (M6b)",
+ "base_ckpt": "checkpoints/wm_light_episodic.pt",
+ "out_ckpt": "checkpoints/wm_light_episodic_ft.pt",
+ "probe": "checkpoints/light_probe_episodic.pt",
+ "device": "mps",
+ "loss": "one-step MSE + w_roll x 3-step rollout MSE on cached frozen latents, episodic memory reads as brain.train; SIGReg and the content term act on the encoder only and drop out",
+ "config": {
+  "ckpt": "checkpoints/wm_light_episodic.pt",
+  "probe": "checkpoints/light_probe_episodic.pt",
+  "m6_results": "results/light.json",
+  "data_prefix": "data/light_",
+  "out": "checkpoints/wm_light_episodic_ft.pt",
+  "results": "results/finetune_light.json",
+  "cache": "scratch/light_latents.npz",
+  "steps": 1200,
+  "batch": 256,
+  "L": 8,
+  "lr": 0.0003,
+  "wd": 0.0001,
+  "warmup": 100,
+  "rollout_k": 3,
+  "w_roll": 0.5,
+  "n_curve": 6,
+  "max_minutes": 13.0,
+  "log_every": 200,
+  "seed": 0,
+  "device": null,
+  "skip_m6_check": false
+ },
+ "predictor_params": 291776,
+ "encoder_sha256_before": "8a4a6d1b885f2837e4b913dc3d6848182406fa140fd4505a257cef8f305c3379",
+ "encoder_sha256_after": "8a4a6d1b885f2837e4b913dc3d6848182406fa140fd4505a257cef8f305c3379",
+ "encoder_unchanged": true,
+ "predictor_sha256_before": "0e66b36fa19ac713974f44431a6a77538d351112ccf9229349e681375403ad9f",
+ "predictor_sha256_after": "2b43ae088791412bad863dc33a3f8e32f0bb98ea1353e12d30e173b038bfd53d",
+ "steps_planned": 1200,
+ "steps_done": 1200,
+ "wall_clock_guard_fired": false,
+ "encode_seconds": 0.010782957077026367,
+ "train_minutes": 9.029249918460845,
+ "curve_eval_seconds": 4.314240217208862,
+ "total_minutes": 9.141411483287811,
+ "peak_rss_mb": 806.0928,
+ "mps_driver_alloc_mb": 2381.348864,
+ "curve_set": "whole light_val split (200 episodes x 100 steps), the same frames as M6",
+ "step0_reproduces_m6": {
+  "ok": true,
+  "rows": {
+   "in_view_t-1_t_t+1": {
+    "n_match": true,
+    "abs_diff_max": 0.0,
+    "tolerance": 0.000411523633744856,
+    "ok": true
+   },
+   "in_view_t-1_t_t+1, agent moved": {
+    "n_match": true,
+    "abs_diff_max": 0.0,
+    "tolerance": 0.00044033565433729635,
+    "ok": true
+   },
+   "in_view_t-1_t_t+1, agent stayed": {
+    "n_match": true,
+    "abs_diff_max": 0.0,
+    "tolerance": 0.00628930917610063,
+    "ok": true
+   }
+  }
+ },
+ "data_check": {
+  "light_train": {
+   "n_steps_total": 150000,
+   "n_stay_action_total": 8348,
+   "n_light_in_view_t-1_t_t+1": 16602,
+   "action_at_t_is_STAY": 952,
+   "action_at_t_is_a_move": 15650,
+   "agent_position_unchanged": 1223,
+   "agent_position_changed": 15379,
+   "STAY_action_and_position_unchanged": 952,
+   "move_action_but_position_unchanged (bumped a wall)": 271,
+   "frac_STAY_action_among_light_in_view_3": 0.05734248885676425
+  },
+  "light_val": {
+   "n_steps_total": 20000,
+   "n_stay_action_total": 1088,
+   "n_light_in_view_t-1_t_t+1": 2430,
+   "action_at_t_is_STAY": 131,
+   "action_at_t_is_a_move": 2299,
+   "agent_position_unchanged": 159,
+   "agent_position_changed": 2271,
+   "STAY_action_and_position_unchanged": 131,
+   "move_action_but_position_unchanged (bumped a wall)": 28,
+   "frac_STAY_action_among_light_in_view_3": 0.053909465020576135
+  }
+ },
+ "curve": [
+  {
+   "val_one_step_mse": 0.12118694763183593,
+   "in_view_t-1_t_t+1": {
+    "n": 2430,
+    "probe_on_predicted_hits_true_cell": 0.009876543209876543,
+    "probe_on_predicted_at_cell_of_t": 0.06831275720164609,
+    "probe_on_predicted_says_no_light": 0.9127572016460905
+   },
+   "in_view_t-1_t_t+1, agent moved": {
+    "n": 2271,
+    "probe_on_predicted_hits_true_cell": 0.010568031704095112,
+    "probe_on_predicted_at_cell_of_t": 0.005724350506384853,
+    "probe_on_predicted_says_no_light": 0.9740202553940995
+   },
+   "in_view_t-1_t_t+1, agent stayed": {
+    "n": 159,
+    "probe_on_predicted_hits_true_cell": 0.0,
+    "probe_on_predicted_at_cell_of_t": 0.9622641509433962,
+    "probe_on_predicted_says_no_light": 0.03773584905660377
+   },
+   "step": 0,
+   "time_s": 3.4527580738067627
+  },
+  {
+   "val_one_step_mse": 0.1150790283203125,
+   "in_view_t-1_t_t+1": {
+    "n": 2430,
+    "probe_on_predicted_hits_true_cell": 0.008641975308641974,
+    "probe_on_predicted_at_cell_of_t": 0.07119341563786008,
+    "probe_on_predicted_says_no_light": 0.9119341563786009
+   },
+   "in_view_t-1_t_t+1, agent moved": {
+    "n": 2271,
+    "probe_on_predicted_hits_true_cell": 0.009247027741083224,
+    "probe_on_predicted_at_cell_of_t": 0.009247027741083224,
+    "probe_on_predicted_says_no_light": 0.9726992514310876
+   },
+   "in_view_t-1_t_t+1, agent stayed": {
+    "n": 159,
+    "probe_on_predicted_hits_true_cell": 0.0,
+    "probe_on_predicted_at_cell_of_t": 0.9559748427672956,
+    "probe_on_predicted_says_no_light": 0.0440251572327044
+   },
+   "step": 200,
+   "time_s": 102.34668707847595
+  },
+  {
+   "val_one_step_mse": 0.11018963012695313,
+   "in_view_t-1_t_t+1": {
+    "n": 2430,
+    "probe_on_predicted_hits_true_cell": 0.006584362139917695,
+    "probe_on_predicted_at_cell_of_t": 0.06995884773662552,
+    "probe_on_predicted_says_no_light": 0.9181069958847736
+   },
+   "in_view_t-1_t_t+1, agent moved": {
+    "n": 2271,
+    "probe_on_predicted_hits_true_cell": 0.007045354469396741,
+    "probe_on_predicted_at_cell_of_t": 0.007926023778071334,
+    "probe_on_predicted_says_no_light": 0.979304271246147
+   },
+   "in_view_t-1_t_t+1, agent stayed": {
+    "n": 159,
+    "probe_on_predicted_hits_true_cell": 0.0,
+    "probe_on_predicted_at_cell_of_t": 0.9559748427672956,
+    "probe_on_predicted_says_no_light": 0.0440251572327044
+   },
+   "step": 400,
+   "time_s": 191.383798122406
+  },
+  {
+   "val_one_step_mse": 0.10694398193359375,
+   "in_view_t-1_t_t+1": {
+    "n": 2430,
+    "probe_on_predicted_hits_true_cell": 0.0049382716049382715,
+    "probe_on_predicted_at_cell_of_t": 0.07242798353909465,
+    "probe_on_predicted_says_no_light": 0.9176954732510288
+   },
+   "in_view_t-1_t_t+1, agent moved": {
+    "n": 2271,
+    "probe_on_predicted_hits_true_cell": 0.005284015852047556,
+    "probe_on_predicted_at_cell_of_t": 0.010568031704095112,
+    "probe_on_predicted_says_no_light": 0.9788639365918098
+   },
+   "in_view_t-1_t_t+1, agent stayed": {
+    "n": 159,
+    "probe_on_predicted_hits_true_cell": 0.0,
+    "probe_on_predicted_at_cell_of_t": 0.9559748427672956,
+    "probe_on_predicted_says_no_light": 0.0440251572327044
+   },
+   "step": 600,
+   "time_s": 280.1623601913452
+  },
+  {
+   "val_one_step_mse": 0.10490232543945313,
+   "in_view_t-1_t_t+1": {
+    "n": 2430,
+    "probe_on_predicted_hits_true_cell": 0.0049382716049382715,
+    "probe_on_predicted_at_cell_of_t": 0.07407407407407407,
+    "probe_on_predicted_says_no_light": 0.9152263374485596
+   },
+   "in_view_t-1_t_t+1, agent moved": {
+    "n": 2271,
+    "probe_on_predicted_hits_true_cell": 0.005284015852047556,
+    "probe_on_predicted_at_cell_of_t": 0.011889035667107,
+    "probe_on_predicted_says_no_light": 0.9766622633201233
+   },
+   "in_view_t-1_t_t+1, agent stayed": {
+    "n": 159,
+    "probe_on_predicted_hits_true_cell": 0.0,
+    "probe_on_predicted_at_cell_of_t": 0.9622641509433962,
+    "probe_on_predicted_says_no_light": 0.03773584905660377
+   },
+   "step": 800,
+   "time_s": 376.03873205184937
+  },
+  {
+   "val_one_step_mse": 0.10374114990234375,
+   "in_view_t-1_t_t+1": {
+    "n": 2430,
+    "probe_on_predicted_hits_true_cell": 0.004526748971193415,
+    "probe_on_predicted_at_cell_of_t": 0.07530864197530865,
+    "probe_on_predicted_says_no_light": 0.9156378600823045
+   },
+   "in_view_t-1_t_t+1, agent moved": {
+    "n": 2271,
+    "probe_on_predicted_hits_true_cell": 0.0048436811977102595,
+    "probe_on_predicted_at_cell_of_t": 0.013210039630118891,
+    "probe_on_predicted_says_no_light": 0.9771025979744606
+   },
+   "in_view_t-1_t_t+1, agent stayed": {
+    "n": 159,
+    "probe_on_predicted_hits_true_cell": 0.0,
+    "probe_on_predicted_at_cell_of_t": 0.9622641509433962,
+    "probe_on_predicted_says_no_light": 0.03773584905660377
+   },
+   "step": 1000,
+   "time_s": 462.97934222221375
+  },
+  {
+   "val_one_step_mse": 0.10336685638427734,
+   "in_view_t-1_t_t+1": {
+    "n": 2430,
+    "probe_on_predicted_hits_true_cell": 0.004526748971193415,
+    "probe_on_predicted_at_cell_of_t": 0.07613168724279835,
+    "probe_on_predicted_says_no_light": 0.9139917695473251
+   },
+   "in_view_t-1_t_t+1, agent moved": {
+    "n": 2271,
+    "probe_on_predicted_hits_true_cell": 0.0048436811977102595,
+    "probe_on_predicted_at_cell_of_t": 0.014090708938793483,
+    "probe_on_predicted_says_no_light": 0.9753412593571114
+   },
+   "in_view_t-1_t_t+1, agent stayed": {
+    "n": 159,
+    "probe_on_predicted_hits_true_cell": 0.0,
+    "probe_on_predicted_at_cell_of_t": 0.9622641509433962,
+    "probe_on_predicted_says_no_light": 0.03773584905660377
+   },
+   "step": 1200,
+   "time_s": 548.421548128128
+  }
+ ],
+ "train_log": {
+  "step": [
+   200,
+   400,
+   600,
+   800,
+   1000,
+   1200
+  ],
+  "loss": [
+   0.19564255848526954,
+   0.18570352248847485,
+   0.18100703671574592,
+   0.17631131082773208,
+   0.17277252212166785,
+   0.1721222847700119
+  ],
+  "pred": [
+   0.10718756955116987,
+   0.10122338321059943,
+   0.0983706396073103,
+   0.09545185960829258,
+   0.0935112201794982,
+   0.09304692812263965
+  ],
+  "roll": [
+   0.17690997876226902,
+   0.16896028012037279,
+   0.1652727933228016,
+   0.16171890184283255,
+   0.15852260395884513,
+   0.15815071254968643
+  ],
+  "lr": [
+   0.00029434185020896437,
+   0.00025112484782990223,
+   0.00017818261778640966,
+   9.867380273212599e-05,
+   3.7841889664344425e-05,
+   1.5000581164326931e-05
+  ],
+  "time_s": [
+   94.7273600101471,
+   184.07453513145447,
+   272.838840007782,
+   368.56561493873596,
+   455.6886839866638,
+   541.0949158668518
+  ]
+ }
+}
