@@ -1,0 +1,404 @@
+{
+ "config": {
+  "data": "data/val.npz",
+  "episodes": 200,
+  "steps_per_episode": 100,
+  "n_boot": 1000,
+  "seed": 0,
+  "bootstrap": "cluster bootstrap over episodes, 95% percentile intervals, same resamples for all predictors",
+  "checkpoints": {
+   "none": "checkpoints/wm_none.pt",
+   "episodic": "checkpoints/wm_episodic.pt"
+  },
+  "params": {
+   "none": 780299,
+   "episodic": 780299
+  },
+  "training": {
+   "none": {
+    "params": 780299,
+    "train_minutes": 8.609482435385386,
+    "total_minutes": 8.675253613789875,
+    "steps_done": 6000,
+    "stopped_early": false,
+    "peak_rss_mb": 427.966464,
+    "memory_read_seconds_lower_bound": null,
+    "source": "results/train_none.json"
+   },
+   "episodic": {
+    "params": 780299,
+    "train_minutes": 11.140258804957073,
+    "total_minutes": 11.230126297473907,
+    "steps_done": 3800,
+    "stopped_early": false,
+    "peak_rss_mb": 853.983232,
+    "memory_read_seconds_lower_bound": 71.51357913017273,
+    "source": "results/train_episodic.json"
+   }
+  },
+  "memory": {
+   "kind": "episodic, one slot per grid cell, overwrite",
+   "read": "Manhattan <= 2 of the oracle pose",
+   "K": 13,
+   "offsets": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     -1
+    ],
+    [
+     -1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     -2
+    ],
+    [
+     -1,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     -2,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     -1,
+     1
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     0,
+     2
+    ]
+   ],
+   "contents_when_predicting_t+1": "frames written at steps <= t"
+  },
+  "g_bins": [
+   "1-2",
+   "3-5",
+   "6-10",
+   "11-20",
+   "21-40",
+   "41+"
+  ],
+  "t_stratum": 10,
+  "min_n_per_bin": 30,
+  "error": "mean over latent dims of squared error, per step",
+  "revisit": "moving step whose target cell was last occupied g >= 2 steps earlier",
+  "control": "moving step whose target cell was never visited before; matched on target-step strata of width 10",
+  "probe": "linear multinomial logistic (26 classes: 25 key offsets + no key), fit on the first half of val episodes, scored on the second half",
+  "fit_episodes": 100,
+  "test_episodes": 100,
+  "s_bins": [
+   "0",
+   "1-2",
+   "3-5",
+   "6-10",
+   "11-20",
+   "21-40",
+   "41+"
+  ],
+  "beliefs": {
+   "none": "context latents (t-1, t)",
+   "episodic": "context + every memory slot at step t",
+   "episodic_context_only": "extra: episodic encoder, context latents only",
+   "chance_prior_cell": "always the most common key cell of the fit split"
+  }
+ },
+ "probe_frame_accuracy": {
+  "none": {
+   "frame_acc_26way": 0.9881188118811881,
+   "frame_acc_given_key_in_view": 0.9566218809980807
+  },
+  "episodic": {
+   "frame_acc_26way": 0.9796039603960396,
+   "frame_acc_given_key_in_view": 0.9370441458733205
+  }
+ },
+ "table": {
+  "0": {
+   "n": 2605,
+   "n_episodes": 82,
+   "none": {
+    "acc": 0.9969289827255279,
+    "ci": [
+     0.9943880428059988,
+     0.9989323328571664
+    ]
+   },
+   "episodic": {
+    "acc": 1.0,
+    "ci": [
+     1.0,
+     1.0
+    ]
+   },
+   "episodic_context_only": {
+    "acc": 0.9969289827255279,
+    "ci": [
+     0.9917945252308871,
+     1.0
+    ]
+   },
+   "chance_prior_cell": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "1-2": {
+   "n": 683,
+   "n_episodes": 80,
+   "none": {
+    "acc": 0.5212298682284041,
+    "ci": [
+     0.5072170794642779,
+     0.5356210537273633
+    ]
+   },
+   "episodic": {
+    "acc": 1.0,
+    "ci": [
+     1.0,
+     1.0
+    ]
+   },
+   "episodic_context_only": {
+    "acc": 0.5212298682284041,
+    "ci": [
+     0.5025296853686352,
+     0.5389140488835824
+    ]
+   },
+   "chance_prior_cell": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "3-5": {
+   "n": 841,
+   "n_episodes": 80,
+   "none": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "episodic": {
+    "acc": 1.0,
+    "ci": [
+     1.0,
+     1.0
+    ]
+   },
+   "episodic_context_only": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "chance_prior_cell": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "6-10": {
+   "n": 1103,
+   "n_episodes": 80,
+   "none": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "episodic": {
+    "acc": 1.0,
+    "ci": [
+     1.0,
+     1.0
+    ]
+   },
+   "episodic_context_only": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "chance_prior_cell": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "11-20": {
+   "n": 1254,
+   "n_episodes": 77,
+   "none": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "episodic": {
+    "acc": 1.0,
+    "ci": [
+     1.0,
+     1.0
+    ]
+   },
+   "episodic_context_only": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "chance_prior_cell": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "21-40": {
+   "n": 850,
+   "n_episodes": 52,
+   "none": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "episodic": {
+    "acc": 1.0,
+    "ci": [
+     1.0,
+     1.0
+    ]
+   },
+   "episodic_context_only": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "chance_prior_cell": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "41+": {
+   "n": 430,
+   "n_episodes": 19,
+   "none": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "episodic": {
+    "acc": 1.0,
+    "ci": [
+     1.0,
+     1.0
+    ]
+   },
+   "episodic_context_only": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "chance_prior_cell": {
+    "acc": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "bars": {
+  "horizon_episodic_high_late": {
+   "pass": true,
+   "rule": "episodic belief accuracy at 21-40 and 41+ >= 0.75 x its accuracy at 0",
+   "values": {
+    "0": 1.0,
+    "21-40": 1.0,
+    "41+": 1.0
+   }
+  },
+  "horizon_none_at_chance_beyond_context": {
+   "pass": true,
+   "rule": "none belief accuracy <= chance (most common key cell) + 0.05 in every bin from 3-5 up",
+   "values": {
+    "3-5": [
+     0.0,
+     0.0
+    ],
+    "6-10": [
+     0.0,
+     0.0
+    ],
+    "11-20": [
+     0.0,
+     0.0
+    ],
+    "21-40": [
+     0.0,
+     0.0
+    ],
+    "41+": [
+     0.0,
+     0.0
+    ]
+   }
+  }
+ }
+}

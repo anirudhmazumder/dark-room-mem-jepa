@@ -1,0 +1,118 @@
+{
+ "question": "Does memory make content worth encoding without the content term (D9)?",
+ "config": {
+  "data": "data/val.npz",
+  "fit_episodes": 100,
+  "test_episodes": 100,
+  "probe_epochs": 40,
+  "label_crop_mismatches": 0,
+  "metric": "balanced accuracy (rug colour: accuracy among true rug cells)",
+  "checkpoints": {
+   "ablation": "checkpoints/ablate_pure_episodic.pt",
+   "episodic": "checkpoints/wm_episodic.pt",
+   "none": "checkpoints/wm_none.pt"
+  }
+ },
+ "ablation_training": {
+  "params": 762304,
+  "train_minutes": 9.92610869805018,
+  "total_minutes": 10.029878199100494,
+  "steps_done": 3800,
+  "final_val": {
+   "mse_model": 0.08932507781982423,
+   "mse_copy_last": 1.2127744079589844,
+   "z_std_min": 0.7805919051170349,
+   "z_std_median": 1.027422308921814,
+   "eff_rank": 28.341081619262695,
+   "step": 3800
+  }
+ },
+ "content_probes": {
+  "pure_jepa_episodic (ablation, w_content 0)": {
+   "linear": {
+    "key_in_view": 0.5602310689531984,
+    "key_inner3x3": 0.6522214019154724,
+    "key_under_agent": 0.9292048775571904,
+    "rug_present_inner8": 0.8289124531727192,
+    "rug_present_outer16": 0.7733062123071266,
+    "rug_colour_inner8": 0.6367673179396093
+   },
+   "mlp": {
+    "key_in_view": 0.6098982174936842,
+    "key_inner3x3": 0.6401510937610615,
+    "key_under_agent": 0.6909439975950411,
+    "rug_present_inner8": 0.8577131113684633,
+    "rug_present_outer16": 0.7958288117428512,
+    "rug_colour_inner8": 0.6628774422735346
+   }
+  },
+  "episodic (w_content 200)": {
+   "linear": {
+    "key_in_view": 0.7093647844564323,
+    "key_inner3x3": 0.8598539629243823,
+    "key_under_agent": 0.9726897107729517,
+    "rug_present_inner8": 0.9680551504379566,
+    "rug_present_outer16": 0.9476681224849365,
+    "rug_colour_inner8": 0.7880994671403198
+   },
+   "mlp": {
+    "key_in_view": 0.877284024282343,
+    "key_inner3x3": 0.9296817322181656,
+    "key_under_agent": 0.9910719318412795,
+    "rug_present_inner8": 0.9780784371867781,
+    "rug_present_outer16": 0.9554801183901387,
+    "rug_colour_inner8": 0.7865008880994672
+   }
+  },
+  "none (w_content 200)": {
+   "linear": {
+    "key_in_view": 0.6821141157444695,
+    "key_inner3x3": 0.8878073200578485,
+    "key_under_agent": 0.9773757936108032,
+    "rug_present_inner8": 0.998474045901245,
+    "rug_present_outer16": 0.9858525113837312,
+    "rug_colour_inner8": 0.9600355239786856
+   },
+   "mlp": {
+    "key_in_view": 0.9214429581333172,
+    "key_inner3x3": 0.9692856926142053,
+    "key_under_agent": 1.0,
+    "rug_present_inner8": 0.9928392559050678,
+    "rug_present_outer16": 0.9691358899936235,
+    "rug_colour_inner8": 0.9385435168738899
+   }
+  },
+  "random_init_encoder (reference)": {
+   "linear": {
+    "key_in_view": 0.7315843319730748,
+    "key_inner3x3": 0.9195228511615207,
+    "key_under_agent": 0.9798448049984884,
+    "rug_present_inner8": 0.9817804875525278,
+    "rug_present_outer16": 0.9596004677478477,
+    "rug_colour_inner8": 0.9891651865008881
+   },
+   "mlp": {
+    "key_in_view": 0.9411109645713905,
+    "key_inner3x3": 0.9825847753314658,
+    "key_under_agent": 1.0,
+    "rug_present_inner8": 0.9705889047446922,
+    "rug_present_outer16": 0.9386350904246157,
+    "rug_colour_inner8": 0.9531083481349911
+   }
+  }
+ },
+ "d9_reference": {
+  "source": "DECISIONS.md D9 (M2 review, 48-dim model, pure JEPA, no memory)",
+  "key_in_view_bal_acc": 0.65,
+  "rug_bal_acc_range": [
+   0.59,
+   0.68
+  ],
+  "random_init_encoder": "0.97+"
+ },
+ "key_aggregates": [
+  "key_under_agent",
+  "key_inner3x3",
+  "key_in_view"
+ ]
+}
