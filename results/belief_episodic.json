@@ -1,0 +1,112 @@
+{
+ "world_model": "checkpoints/wm_episodic.pt",
+ "memory": "episodic",
+ "belief_ckpt": "checkpoints/belief_episodic.pt",
+ "params": 127407,
+ "train_split": "data/train.npz",
+ "heldout_split": "data/val.npz",
+ "inputs": "one frozen encoder latent (no gradient into the world model)",
+ "labels": "per-cell class of the 5x5 view from the game's ground truth (visualisation target only)",
+ "classes": [
+  "floor",
+  "wall",
+  "rug_a",
+  "rug_b",
+  "rug_c",
+  "key",
+  "outside"
+ ],
+ "heldout": {
+  "per_cell_acc": 0.9974970297029703,
+  "per_cell_acc_in_grid": 0.9972621776285171,
+  "acc_non_floor_in_grid_cells": 0.991709969464831,
+  "acc_rug_or_key_cells": 0.9667577911427009,
+  "whole_view_exact": 0.9436633663366336,
+  "majority_class_baseline": 0.6105485148514852,
+  "per_class": {
+   "floor": {
+    "recall": 0.9999513503520613,
+    "n": 308327,
+    "precision": 0.9999059482845292
+   },
+   "wall": {
+    "recall": 0.9998048884316577,
+    "n": 112756,
+    "precision": 0.9989897915780519
+   },
+   "rug_a": {
+    "recall": 0.998124241421163,
+    "n": 9063,
+    "precision": 0.9990060739922695
+   },
+   "rug_b": {
+    "recall": 0.9456059029420112,
+    "n": 10571,
+    "precision": 0.9482971255099136
+   },
+   "rug_c": {
+    "recall": 0.9472205146219373,
+    "n": 11387,
+    "precision": 0.9518178609248147
+   },
+   "key": {
+    "recall": 0.9958625652095701,
+    "n": 5559,
+    "precision": 0.9989173583543847
+   },
+   "outside": {
+    "recall": 0.9997676236347889,
+    "n": 47337,
+    "precision": 0.9996831499123381
+   }
+  },
+  "n_frames": 20200
+ },
+ "train_every_5th_frame": {
+  "per_cell_acc": 0.9999669966996699,
+  "per_cell_acc_in_grid": 0.9999635465954707,
+  "acc_non_floor_in_grid_cells": 0.9998895452356442,
+  "acc_rug_or_key_cells": 0.9995239817970639,
+  "whole_view_exact": 0.9991749174917491,
+  "majority_class_baseline": 0.6065610561056105,
+  "per_class": {
+   "floor": {
+    "recall": 1.0,
+    "n": 459470,
+    "precision": 1.0
+   },
+   "wall": {
+    "recall": 1.0,
+    "n": 173818,
+    "precision": 1.0
+   },
+   "rug_a": {
+    "recall": 1.0,
+    "n": 14482,
+    "precision": 1.0
+   },
+   "rug_b": {
+    "recall": 0.9990582537333512,
+    "n": 14866,
+    "precision": 0.9992599071519882
+   },
+   "rug_c": {
+    "recall": 0.9992692001062982,
+    "n": 15052,
+    "precision": 0.9990700763865825
+   },
+   "key": {
+    "recall": 1.0,
+    "n": 8119,
+    "precision": 1.0
+   },
+   "outside": {
+    "recall": 1.0,
+    "n": 71693,
+    "precision": 1.0
+   }
+  },
+  "n_frames": 30300
+ },
+ "seconds": 27.62413501739502
+}
