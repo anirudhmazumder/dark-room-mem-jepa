@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/*.npz
+# Checkpoints: ignored except the six trained models the demo needs (DECISIONS D16) and their manifest.
+checkpoints/*
+!checkpoints/wm_none.pt
+!checkpoints/wm_episodic.pt
+!checkpoints/heads_none.pt
+!checkpoints/heads_episodic.pt
+!checkpoints/belief_none.pt
+!checkpoints/belief_episodic.pt
+!checkpoints/MANIFEST.json
+# M6b fine-tuned predictor (covered by checkpoints/* above; listed so it is never un-ignored by accident).
+checkpoints/wm_light_episodic_ft.pt
+scratch/
+.DS_Store

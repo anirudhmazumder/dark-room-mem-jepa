@@ -1,0 +1,26 @@
+[project]
+name = "dark-room-mem-jepa"
+version = "0.1.0"
+description = "Dark Room: a tiny JEPA world model that remembers (runs on a MacBook Air)"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "numpy",
+    "torch",
+    "pygame",
+    "pillow",
+    "imageio",
+    "matplotlib",
+    "pytest",
+]
+
+[tool.uv]
+# Not an installable package: modules are run from the repo root (`python -m game.play`).
+package = false
+# Always use a uv-managed CPython 3.11 (downloaded on first `uv sync`); never probe
+# system interpreters on PATH (this machine has a broken x86 Python 3.6 there).
+python-preference = "only-managed"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
