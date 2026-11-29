@@ -1,0 +1,35 @@
+# M6 (stretch): predictive memory with one moving thing
+
+Read `CLAUDE.md` (game "One moving thing", brain "Memory", milestone 6), `plans/00-design.md`, `DECISIONS.md` (D12, D13 explain why a static world makes memory gain flat; this milestone is where time away should start to matter), `PROGRESS.md`, `RESULTS.md`, then the code: `game/dark_room.py` (the `_advance_dynamic_objects` hook), `game/render.py`, `data/collect.py`, `brain/memory.py`, `brain/world_model.py`, `brain/train.py`, `eval/`.
+
+The claim to test: after the agent looks away, **static memory points to where the moving thing was; predictive memory points to where it is now.**
+
+Everything here is behind flags and separate files. Milestones 1–5 (default game, `data/train.npz`, `checkpoints/wm_none.pt`, `wm_episodic.pt`, heads, belief, `results/*.json` already present, `assets/demo.gif`, README numbers) must be bit-for-bit unaffected. Do not overwrite any of those artifacts; the existing 98 tests must pass unchanged.
+
+## Build
+
+1. **Game**: `DarkRoom(..., moving_light=True)`, off by default. One "light": a distinctly coloured cell that slides back and forth along one straight corridor of floor cells (a per-seed row or column segment inside one room, length ≥ 5), moving one cell every 2 env steps and reversing at the ends. It is drawn over the floor, does not block the agent, and is visible only inside the flashlight window like everything else. `info` gains `light_pos`, `light_visible`, `steps_since_light_seen`, `light_dir`. Deterministic per seed. With the flag off, observations and info for every seed are identical to today (test this against the stored datasets or a recorded hash).
+2. **Data**: `python -m data.collect --moving-light --out-prefix data/light_` → `data/light_train.npz`, `data/light_val.npz` (same sizes and policy as before; keep total data on disk under 1 GB). Report how often the light is in view and the distribution of steps-since-seen.
+3. **World model**: train one episodic model on this data, `--out checkpoints/wm_light_episodic.pt` (same recipe and step budget as `wm_episodic.pt`, < 15 min). Report whether the latent encodes the light (content probe: light in view, light at each view cell) and how well the predictor predicts the light's next position when it is in view for two consecutive frames (it needs both context frames to know the direction).
+4. **`PredictiveMemory`** in `brain/memory.py`, implementing the Protocol's `step(predictor, actions_or_none)`: each slot keeps what the predictor needs to roll that stored view forward in time as if the agent had stayed there (at least the last two latents seen from that cell, or one latent plus whatever carries the direction; say what you chose and why), and `step` advances every slot that is not currently being overwritten by one predictor call with the "stay" action. Reads are the same as episodic. It uses the same trained weights as the episodic model: no retraining for v1. Slots where no light was seen should stay essentially unchanged when stepped; measure how much a light-free slot drifts after 10, 20, 40 steps of stepping (latent MSE and belief-decoder cell accuracy), because drift is the obvious way this fails.
+   - If drift makes stepped slots useless, the permitted remedies, in order: (a) only step slots whose stored view contains the light according to a light-detector head on the stored latent (an offline readout, like the key detector), leaving the rest static; (b) re-anchor: step in a small learned or probed "light state" and keep the rest of the latent fixed. Say which you used. Retraining the world model with stepped memory in the loop is out of scope unless you can show it fits the 15-minute limit; report first.
+5. **Eval** `python -m eval.light` → `results/light.json`, and a section in `RESULTS.md` (with its own "Read this first" caveats, generated from JSON):
+   - **Where is the light now?** For each val step where the light has been seen and is currently out of view, each memory's belief about the light's cell (a linear light probe applied to held latents, voting by stored pose, same style as the key horizon metric) versus the truth, as a function of steps since last seen (bins 1–2, 3–5, 6–10, 11–20, 21–40, 41+). Report exact-cell accuracy and mean cell distance for: `static` (episodic), `predictive`, a `last-seen-position` baseline, and an `oracle-dynamics` reference that advances the last seen position and direction with the true rule (evaluation only).
+   - **Revisit memory gain** on steps that re-enter a cell from which the light's corridor is visible, static versus predictive, same definitions and sanity gate as M3.
+   - Expected and to be reported honestly: static accuracy should fall quickly with time away (the light moves one cell per 2 steps) and predictive should hold up for some number of steps before open-loop error takes over. Whatever the curve is, report it; the number of steps for which predictive beats static is the finding.
+6. **Demo hook (small)**: `python -m demo.record --moving-light --out assets/demo_light.gif` showing static versus predictive memory panels side by side for one episode chosen by a stated rule (e.g. first val seed where the light is seen and then out of view for ≥ 10 steps), with the believed light position marked in each memory panel and the true one in the real-room panel. No planner task is required for this milestone: the agent can follow the same exploration walk. Only add this if steps 1–5 work; do not touch the default GIF or the README's existing blocks. Add a short "Stretch" paragraph to the README inside its own generated block.
+7. `scripts/run_stretch.sh` (collect light data → train → eval.light → make_results → record), separate from `run_all.sh`. Tests for: flag-off identity; light motion rule and determinism; `PredictiveMemory` equals `EpisodicMemory` when `step` is never called; stepping a slot whose stored context shows the light moving right moves the believed light right (on a constructed case using the real checkpoint, skipped if absent); eval metric on a toy case with a known answer.
+
+## Acceptance (the orchestrator reruns these)
+
+```
+uv run python -m data.collect --moving-light --out-prefix data/light_
+uv run python -m brain.train --memory episodic --data-prefix data/light_ --out checkpoints/wm_light_episodic.pt
+uv run python -m eval.light
+uv run python scripts/make_results.py
+uv run pytest -q
+```
+
+(Flag names are suggestions; keep the default invocations of every existing command unchanged.)
+
+Bars: milestones 1–5 artifacts and tests untouched; training < 15 min; predictive memory's light-position accuracy is higher than static memory's, with non-overlapping 95% CIs, in at least the 3–5 and 6–10 bins; static and predictive agree at 0 steps away. This is a stretch goal with a real chance of a negative result. If predictive memory does not beat static, that is a legitimate outcome: report the curves, the drift measurements and your diagnosis, and do not tune the metric or the bins to manufacture a win.
