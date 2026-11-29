@@ -1,0 +1,57 @@
+{
+ "world_model": "checkpoints/wm_none.pt",
+ "memory": "none",
+ "heads_ckpt": "checkpoints/heads_none.pt",
+ "params": 53534,
+ "train_split": "data/train.npz",
+ "heldout_split": "data/val.npz",
+ "inputs": "frozen encoder latents (no gradient into the world model)",
+ "labels": "game ground truth (offline readout targets only)",
+ "heldout": {
+  "key_detector": {
+   "acc_26way": 0.9973267326732673,
+   "acc_given_key_in_view": 0.9911854650116928,
+   "acc_given_no_key": 0.9996584932723175,
+   "key_in_view_detect_bal_acc": 0.9958717003148779,
+   "under_agent_recall": 1.0,
+   "under_agent_precision": 1.0,
+   "n_frames": 20200,
+   "n_key_in_view": 5559,
+   "n_under_agent": 368,
+   "majority_baseline_acc": 0.7248019801980198
+  },
+  "moved_head": {
+   "acc_move_actions": 0.999894247038917,
+   "acc_free_moves": 0.9998918041655396,
+   "acc_wall_bumps": 1.0,
+   "bal_acc": 0.9999459020827698,
+   "n_move_actions": 18912,
+   "n_wall_bumps": 427,
+   "always_moves_baseline_acc": 0.9774217428087987
+  }
+ },
+ "train": {
+  "key_detector": {
+   "acc_26way": 1.0,
+   "acc_given_key_in_view": 1.0,
+   "acc_given_no_key": 1.0,
+   "key_in_view_detect_bal_acc": 1.0,
+   "under_agent_recall": 1.0,
+   "under_agent_precision": 1.0,
+   "n_frames": 151500,
+   "n_key_in_view": 40678,
+   "n_under_agent": 2400,
+   "majority_baseline_acc": 0.7314983498349835
+  },
+  "moved_head": {
+   "acc_move_actions": 1.0,
+   "acc_free_moves": 1.0,
+   "acc_wall_bumps": 1.0,
+   "bal_acc": 1.0,
+   "n_move_actions": 141652,
+   "n_wall_bumps": 3331,
+   "always_moves_baseline_acc": 0.9764846242905147
+  }
+ },
+ "seconds": 16.204318046569824
+}
