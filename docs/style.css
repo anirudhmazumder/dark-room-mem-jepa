@@ -482,6 +482,14 @@ table.results td .ci {
   color: var(--muted);
 }
 table.results kbd { font-size: 0.8em; }
+/* Ablation table: the linear and MLP probe values, each labelled, at equal weight. */
+table.results td.probes .probe { display: block; }
+table.results td.probes .probe-k {
+  font-size: 0.78em;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  margin-right: 0.3em;
+}
 @media (max-width: 599px) {
   table.results th, table.results td { padding: 0.55rem 0.6rem; }
   table.results thead th { white-space: normal; letter-spacing: 0.03em; }
@@ -535,6 +543,159 @@ table.results kbd { font-size: 0.8em; }
 .keys, .controls { list-style: none; padding: 0; }
 .keys li, .controls li { padding-block: 0.3rem; }
 .keys li > kbd:first-child, .controls li > kbd:first-child { margin-right: 0.6rem; }
+
+/* ------------------------------------------------------------------ play it yourself */
+/* The two canvases are the game's own pixels (game.js); everything around them uses the page tokens. */
+
+.play { margin-block: 1.75rem 1.5rem; }
+.play-fallback {
+  padding: 0.9rem 1rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  color: var(--muted);
+  margin: 0;
+}
+.play-stage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 1rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.play-stage:focus { outline: 3px solid var(--focus); outline-offset: 3px; }
+.play-pane { min-width: 0; }
+.play-label {
+  margin: 0 0 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.play-screen {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background: #000;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.play-screen canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+/* The agent's own cell: the middle of the five-by-five view. A hint for people, not part of the observation. */
+.play-self {
+  position: absolute;
+  left: 40%;
+  top: 40%;
+  width: 20%;
+  height: 20%;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+}
+.play-screen-map canvas { visibility: hidden; }
+.play-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0.75rem;
+  text-align: center;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+}
+.map-shown .play-screen-map canvas { visibility: visible; }
+.map-shown .play-cover { display: none; }
+.play-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-align: center;
+}
+.play-hint-active { display: none; }
+.play-stage:focus .play-hint-idle { display: none; }
+.play-stage:focus .play-hint-active { display: inline; color: var(--fg); }
+
+.play-status {
+  min-height: 3.2em;
+  margin: 0.9rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+.play-win {
+  margin: 0.5rem 0 0;
+  border-left: 3px solid var(--mem);
+  padding-left: 0.85rem;
+  font-weight: 600;
+}
+
+.play-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.75rem;
+  margin-top: 1rem;
+}
+.play-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 3rem);
+  grid-template-rows: repeat(3, 3rem);
+  gap: 0.3rem;
+  grid-template-areas: ". up ." "left stay right" ". down .";
+}
+.pad-up { grid-area: up; }
+.pad-left { grid-area: left; }
+.pad-stay { grid-area: stay; }
+.play-btn.pad-stay { font-size: 0.8rem; padding-inline: 0; white-space: nowrap; }
+.pad-right { grid-area: right; }
+.pad-down { grid-area: down; }
+.play-side { flex: 1 1 14rem; }
+.play-meta {
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.play-meta strong { color: var(--fg); }
+.play-sep { margin-inline: 0.35em; }
+.play-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.play-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.35rem 0.6rem;
+  font: inherit;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.play-btn:hover { border-color: var(--muted); }
+.play-btn:active { background: var(--line); }
+.play-wide { font-size: 0.92rem; padding-inline: 0.85rem; }
+.play-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+@media (max-width: 599px) {
+  .play-stage { padding: 0.75rem; gap: 0.6rem 0.75rem; }
+  .play-controls { gap: 0.9rem 1.25rem; }
+}
 
 /* ------------------------------------------------------------------ footer */
 

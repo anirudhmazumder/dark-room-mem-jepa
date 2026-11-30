@@ -56,6 +56,7 @@
 <li><a href="#results">Results</a></li>
 <li><a href="#learned">What we learned</a></li>
 <li><a href="#notes">Honest notes</a></li>
+<li><a href="#play">Play it yourself</a></li>
 <li><a href="#run">Run it yourself</a></li>
 </ol>
 </nav>
@@ -132,13 +133,13 @@
 <p>The fix is a small head that rebuilds each view's per-cell mean colour from the latent, trained jointly at weight <!--n:w_content-->200<!--/n-->. It uses only pixels the encoder saw, so no ground truth leaks in, but it is a reconstruction term: the model is no longer pure JEPA (D9, D11). An ablation (a training run with one ingredient removed) asked whether memory alone makes content worth keeping. The table compares three encoders on the same held-out frames with the same probes: a pure-JEPA model trained with memory from the start, the memory model with the content term, and an untrained encoder at random initialisation as a reference. Without the content term the probes found the rugs at <!--n:abl_pure_rugs-->0.83–0.86<!--/n--> and the key at <!--n:abl_pure_key-->0.56–0.61<!--/n-->. With it, the rugs reached <!--n:abl_epi_rugs-->0.97–0.98<!--/n-->, the untrained encoder's level (<!--n:abl_rand_rugs-->0.97–0.98<!--/n-->), but the key reached only <!--n:abl_epi_key-->0.71–0.88<!--/n-->, below the untrained encoder's <!--n:abl_rand_key-->0.73–0.94<!--/n--> with both probes. So on these probes the content term fixes the rugs and only partly fixes the key.</p>
 <!-- BEGIN GENERATED: ablation_table -->
 <figure class="table-figure">
-<figcaption id="ablation-table-caption">Balanced accuracy of probes on frozen latents (100 held-out episodes): linear probe, with a small non-linear probe underneath. Guessing scores one half.</figcaption>
+<figcaption id="ablation-table-caption">Balanced accuracy of probes on frozen latents (100 held-out episodes): from a linear probe and from a small non-linear probe (MLP). Guessing scores one half.</figcaption>
 <div class="table-wrap" role="region" tabindex="0" aria-labelledby="ablation-table-caption"><table class="results" aria-describedby="ablation-table-caption">
 <thead><tr><th scope="col">Encoder</th><th scope="col" class="num">Key in view</th><th scope="col" class="num">Rug next to the agent</th></tr></thead>
 <tbody>
-<tr class="row-other"><th scope="row">Pure JEPA, memory from the start (no content term)</th><td class="num">0.56<span class="ci">0.61</span></td><td class="num">0.83<span class="ci">0.86</span></td></tr>
-<tr class="row-mem"><th scope="row">Memory model with the content term</th><td class="num">0.71<span class="ci">0.88</span></td><td class="num">0.97<span class="ci">0.98</span></td></tr>
-<tr class="row-other"><th scope="row">Untrained encoder (random initialisation), for reference</th><td class="num">0.73<span class="ci">0.94</span></td><td class="num">0.98<span class="ci">0.97</span></td></tr>
+<tr class="row-other"><th scope="row">Pure JEPA, memory from the start (no content term)</th><td class="num probes"><span class="probe"><span class="probe-k">linear</span> 0.56</span><span class="probe"><span class="probe-k">MLP</span> 0.61</span></td><td class="num probes"><span class="probe"><span class="probe-k">linear</span> 0.83</span><span class="probe"><span class="probe-k">MLP</span> 0.86</span></td></tr>
+<tr class="row-mem"><th scope="row">Memory model with the content term</th><td class="num probes"><span class="probe"><span class="probe-k">linear</span> 0.71</span><span class="probe"><span class="probe-k">MLP</span> 0.88</span></td><td class="num probes"><span class="probe"><span class="probe-k">linear</span> 0.97</span><span class="probe"><span class="probe-k">MLP</span> 0.98</span></td></tr>
+<tr class="row-other"><th scope="row">Untrained encoder (random initialisation), for reference</th><td class="num probes"><span class="probe"><span class="probe-k">linear</span> 0.73</span><span class="probe"><span class="probe-k">MLP</span> 0.94</span></td><td class="num probes"><span class="probe"><span class="probe-k">linear</span> 0.98</span><span class="probe"><span class="probe-k">MLP</span> 0.97</span></td></tr>
 </tbody></table></div>
 </figure>
 <!-- END GENERATED: ablation_table -->
@@ -168,6 +169,54 @@
 </ul>
 </section>
 
+<section id="play" aria-labelledby="play-title">
+<h2 id="play-title">Play it yourself</h2>
+<p>This is the game the agent plays, played by you. There is no model here, nothing learned and nothing predicted: just the rules, running in your browser. You see what the agent sees, the flashlight patch around you. Find the gold key.</p>
+<p>The real room starts hidden, so you get the agent's problem: once the key leaves your flashlight, only your memory knows where it was. The faint shift in floor colour is the gradient that tells you where you are.</p>
+<figure class="play" id="play-panel">
+<p class="play-fallback">The game needs JavaScript; the rest of this page works without it.</p>
+<div class="play-ui" hidden>
+<div class="play-stage" id="play-stage" role="group" tabindex="0" aria-label="Dark Room game board. Arrow keys or W, A, S, D move; space stays." aria-describedby="play-status">
+<div class="play-pane">
+<p class="play-label" id="play-view-label">What you see</p>
+<div class="play-screen">
+<canvas id="play-view" width="20" height="20" role="img" aria-labelledby="play-view-label" aria-describedby="play-status"></canvas>
+<span class="play-self" aria-hidden="true"></span>
+</div>
+</div>
+<div class="play-pane">
+<p class="play-label" id="play-map-label">The real room</p>
+<div class="play-screen play-screen-map">
+<canvas id="play-map" width="240" height="240" role="img" aria-labelledby="play-map-label" aria-hidden="true"></canvas>
+<p class="play-cover" aria-hidden="true">Hidden. The agent never sees this.</p>
+</div>
+</div>
+<p class="play-hint"><span class="play-hint-idle">Click or tab here to play with the keyboard, or use the buttons.</span><span class="play-hint-active">Playing: arrow keys or W A S D move, space stays.</span></p>
+</div>
+<p class="play-status" id="play-status" role="status" aria-live="polite"></p>
+<p class="play-win" id="play-win" hidden></p>
+<div class="play-controls">
+<div class="play-pad" role="group" aria-label="Move">
+<button type="button" class="play-btn pad-up" data-action="0" aria-label="Up">&uarr;</button>
+<button type="button" class="play-btn pad-left" data-action="2" aria-label="Left">&larr;</button>
+<button type="button" class="play-btn pad-stay" data-action="4">Stay</button>
+<button type="button" class="play-btn pad-right" data-action="3" aria-label="Right">&rarr;</button>
+<button type="button" class="play-btn pad-down" data-action="1" aria-label="Down">&darr;</button>
+</div>
+<div class="play-side">
+<p class="play-meta">Step <strong id="play-steps"></strong> <span class="play-sep" aria-hidden="true">&middot;</span> Room <strong id="play-room"></strong></p>
+<div class="play-actions">
+<button type="button" class="play-btn play-wide" id="play-toggle" aria-pressed="false" aria-controls="play-map">Show the real room</button>
+<button type="button" class="play-btn play-wide" id="play-new">New room</button>
+<button type="button" class="play-btn play-wide" id="play-restart">Start over</button>
+</div>
+</div>
+</div>
+</div>
+<figcaption class="play-js-only" hidden>The rules, the colours and the view are a JavaScript copy of the Python game, checked against it step by step and pixel by pixel by a test (<code>tests/test_site_game.py</code>). The rooms are a fixed set exported from the Python game: the first seeds in which the key starts out of view. The white outline on the left marks your own cell; it is a hint for you, not part of what the agent sees.</figcaption>
+</figure>
+</section>
+
 <section id="run" aria-labelledby="run-title">
 <h2 id="run-title">Run it yourself</h2>
 <p>Everything runs on an M1 MacBook Air with 8 GB of memory. Clone the repository, then from its folder:</p>
@@ -194,5 +243,8 @@ bash scripts/run_all.sh       # rebuild everything from scratch</code></pre>
 <p><!-- PLACEHOLDER: research write-up URL --><a href="#placeholder-research-writeup" id="placeholder-research-writeup" class="placeholder-link" data-placeholder="research-write-up">Research write-up <span class="placeholder-label">(link coming)</span></a></p>
 <p class="back-to-top"><a href="#top">Back to top</a></p>
 </footer>
+<script src="game_levels.js"></script>
+<script src="game.js"></script>
+<script src="game_ui.js"></script>
 </body>
 </html>

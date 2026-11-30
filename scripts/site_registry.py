@@ -372,14 +372,16 @@ def ablation_table() -> str:
             (_ABL_RAND, "Untrained encoder (random initialisation), for reference", "other")]
 
     def cell(model, metric):
-        return (f"<td class=\"num\">{cp[model]['linear'][metric]:.2f}"
-                f"<span class=\"ci\">{cp[model]['mlp'][metric]:.2f}</span></td>")
+        # Both probes labelled and at equal weight (not styled like the task table's interval).
+        return (f"<td class=\"num probes\">"
+                f"<span class=\"probe\"><span class=\"probe-k\">linear</span> {cp[model]['linear'][metric]:.2f}</span>"
+                f"<span class=\"probe\"><span class=\"probe-k\">MLP</span> {cp[model]['mlp'][metric]:.2f}</span></td>")
 
     body = "\n".join(f"<tr class=\"row-{cls}\"><th scope=\"row\">{lab}</th>"
                      f"{cell(m, 'key_in_view')}{cell(m, 'rug_present_inner8')}</tr>" for m, lab, cls in rows)
     c = a["config"]
-    cap = (f"Balanced accuracy of probes on frozen latents ({c['test_episodes']} held-out episodes): linear probe, "
-           f"with a small non-linear probe underneath. Guessing scores one half.")
+    cap = (f"Balanced accuracy of probes on frozen latents ({c['test_episodes']} held-out episodes): from a linear "
+           f"probe and from a small non-linear probe (MLP). Guessing scores one half.")
     return ("<figure class=\"table-figure\">\n"
             f"<figcaption id=\"ablation-table-caption\">{cap}</figcaption>\n"
             "<div class=\"table-wrap\" role=\"region\" tabindex=\"0\" aria-labelledby=\"ablation-table-caption\">"

@@ -131,6 +131,119 @@ def test_digits_that_are_allowed(tmp_path):
     assert code == 0, msg
 
 
+# Reviewer should-fix 1: holes in the digit scan.
+@pytest.mark.parametrize("old,new", [
+    ("(see D1).", "(see D1). Squared: x\u00b2."),                          # superscript two (No)
+    ("(see D1).", "(see D1). In room \uff17."),                            # fullwidth seven (Nd)
+    ("(see D1).", "(see D1). Chapter \u216b."),                            # Roman numeral twelve (Nl)
+    ("(see D1).", "(see D1). Half: \u00bd."),                              # vulgar fraction (No)
+    ("(see D1).", "(see D1). Circled \u2462."),                            # circled three (No)
+    ("(see D1).", "(see D1). Arabic-Indic \u0663."),                       # Arabic-Indic three (Nd)
+    ("(see D1).", '(see D1). <input value="12 rooms">'),                   # value attribute
+    ("(see D1).", '(see D1). <input placeholder="seed 7">'),               # placeholder attribute
+    ("(see D1).", '(see D1). <span aria-description="room 4">x</span>'),   # aria-description
+    ("(see D1).", "(see D1). <noscript>Needs JavaScript, version 6.</noscript>"),  # noscript is shown without JS
+    ("(see D1).", '(see D1).</p><ol start="3"><li>a step</li></ol><p>'),       # list numbering start
+    ("(see D1).", '(see D1).</p><ol><li value="4">a step</li></ol><p>'),       # list item number
+    ("(see D1).", '(see D1). <span aria-roledescription="slide 2">x</span>'),  # any aria-* attribute
+    ("(see D1).", '(see D1). <span role="meter" aria-valuetext="86 percent">x</span>'),
+    ("(see D1).", '(see D1). <select><option label="seed 5">a</option></select>'),  # label attribute
+    ("</head>", '<meta name="description" content="Finds the key 86 times in a hundred"></head>'),
+    ("</head>", '<meta property="og:title" content="Dark Room in 3 steps"></head>'),
+])
+def test_stray_digit_holes_closed(tmp_path, old, new):
+    d = filled(tmp_path)
+    edit(d, old, new)
+    code, msg = run(d, check=True)
+    assert code == 1, msg
+    assert "digit in visible text" in msg
+
+
+@pytest.mark.parametrize("css", [
+    'p::after { content: "7 rooms"; }',                 # plain digit
+    "p::after { content: '\\37 rooms'; }",           # CSS escape for 7
+    'p::before { content: "a;b" " \u00b2"; }',         # superscript, after a ; inside a string
+    'p::before { CONTENT : "x" counter(n) "3"; }',      # any case, several strings
+])
+def test_css_content_digit_fails(tmp_path, css):
+    """CSS content: strings are shown on the page: scanned in docs/*.css and inline <style>."""
+    d = filled(tmp_path)
+    (d / "style.css").write_text("body { margin: 0; }\n" + css + "\n")
+    code, msg = run(d, check=True)
+    assert code == 1 and "digit in CSS content: string in style.css" in msg, msg
+    (d / "style.css").write_text("body { margin: 0; }\n")
+    assert run(d, check=True)[0] == 0
+    edit(d, "</head>", f"<style>{css}</style></head>")
+    code, msg = run(d, check=True)
+    assert code == 1 and "digit in CSS content: string in inline <style>" in msg, msg
+
+
+@pytest.mark.parametrize("css,what", [
+    ("ol { counter-reset: list-item 5; }", "counter-reset with a digit"),
+    ("li { counter-set: n 2; }", "counter-set with a digit"),
+    ("li { COUNTER-INCREMENT: n 10; }", "counter-increment with a digit"),
+    ("li::before { content: counter(n) \". \"; }", "content: uses counter()"),
+    ("li::before { content: counters(n, \".\"); }", "content: uses counters()"),
+    ("a::after { content: \" (\" attr(data-n) \")\"; }", "content: uses attr()"),
+])
+def test_css_generated_text_fails(tmp_path, css, what):
+    """CSS that shows text the scan cannot read: counters set with digits, content from attr()/counter()."""
+    d = filled(tmp_path)
+    (d / "style.css").write_text(css + "\n")
+    code, msg = run(d, check=True)
+    assert code == 1 and "shows text the digit scan cannot read" in msg and what in msg, msg
+    (d / "style.css").write_text("")
+    assert run(d, check=True)[0] == 0
+    edit(d, "</head>", f"<style>{css}</style></head>")
+    code, msg = run(d, check=True)
+    assert code == 1 and "in inline <style>" in msg and what in msg, msg
+
+
+def test_counter_in_style_attribute_fails(tmp_path):
+    d = filled(tmp_path)
+    edit(d, "(see D1).", '(see D1).</p><ol style="counter-reset: list-item 9"><li>a</li></ol><p>')
+    code, msg = run(d, check=True)
+    assert code == 1 and "style attribute" in msg and "counter-reset with a digit" in msg, msg
+
+
+def test_css_counters_without_digits_pass(tmp_path):
+    d = filled(tmp_path)
+    (d / "style.css").write_text('ol { counter-reset: item; } li { counter-increment: item; }\n'
+                                 'q::before { content: "attr(x) and counter(y) as plain words"; }\n')
+    code, msg = run(d, check=True)
+    assert code == 0, msg
+
+
+def test_css_without_digits_in_content_passes(tmp_path):
+    d = filled(tmp_path)
+    (d / "style.css").write_text('a { width: 12px; } /* content: "9" */ p::before { content: ""; }\n'
+                                 'q::before { content: "\\201C"; } .x { --content: "5"; }\n')
+    code, msg = run(d, check=True)
+    assert code == 0, msg
+    assert sn.css_content_text('q::before { content: "\\201C" attr(x) "a\\"b"; }') == "\u201c\na\"b"
+
+
+def test_unicode_digits_helper():
+    for ch in "0\u00b2\uff11\u216b\u00bd\u0663":
+        assert sn.has_digit(ch), repr(ch)
+    for ch in "x\u00d7\u2212%":
+        assert not sn.has_digit(ch), repr(ch)
+
+
+def test_game_levels_generated_and_checked(tmp_path):
+    """docs/game_levels.js is written by fill from the Python game; check fails when missing or stale."""
+    d = filled(tmp_path)
+    lv = d / "game_levels.js"
+    assert lv.exists() and "var DARK_ROOM_LEVELS" in lv.read_text()
+    lv.write_text(lv.read_text().replace('"seed":0,', '"seed":0, ', 1))
+    code, msg = run(d, check=True)
+    assert code == 1 and "game_levels.js is missing or stale" in msg
+    lv.unlink()
+    code, msg = run(d, check=True)
+    assert code == 1 and "game_levels.js is missing or stale" in msg
+    assert run(d, check=False)[0] == 0 and run(d, check=True)[0] == 0
+
+
 def test_stray_digit_found_by_fill_too(tmp_path):
     d = make_site(tmp_path)
     edit(d, "(see D1).", "(see D1), in 12 rooms.")
@@ -374,6 +487,31 @@ def test_no_remote_resources():
                 s = open(os.path.join(root, f), encoding="utf-8").read()
                 assert not re.search(r"(src|href|srcset|url)\s*[=(]\s*[\"']?\s*(https?:)?//", s, re.I), f
                 assert not re.search(r"@import|fetch\(|XMLHttpRequest|<iframe", s, re.I), f
+                # The play panel's scripts may not reach the network or store anything either.
+                assert not re.search(r"\bfetch\b|WebSocket|EventSource|sendBeacon|importScripts|\bimport\s*\(|"
+                                     r"\beval\s*\(|new\s+Function|localStorage|sessionStorage|indexedDB|"
+                                     r"document\.cookie|https?:", s if f.endswith(".js") else "", re.I), f
+
+
+# The only scripts allowed on the page: the three local files of the "Play it yourself" panel.
+ALLOWED_SCRIPTS = ["game_levels.js", "game.js", "game_ui.js"]
+
+
+def test_scripts_are_local_files_only(page):
+    html = open(os.path.join(DOCS, "index.html"), encoding="utf-8").read()
+    scripts = [a for t, a in page.tags if t == "script"]
+    assert [a.get("src") for a in scripts] == ALLOWED_SCRIPTS
+    for a in scripts:
+        assert set(a) == {"src"}, f"unexpected script attributes {a}"
+    # No inline script bodies, no inline event handlers, no javascript: URLs.
+    assert all(not body.strip() for body in re.findall(r"<script\b[^>]*>(.*?)</script>", html, re.S | re.I))
+    for t, a in page.tags:
+        on = [k for k in a if k.lower().startswith("on")]
+        assert not on, f"inline event handler {on} on <{t}>"
+        for k, v in a.items():
+            assert not (v or "").strip().lower().startswith("javascript:"), f"<{t} {k}={v!r}>"
+    js = sorted(f for f in os.listdir(DOCS) if f.endswith(".js"))
+    assert js == sorted(ALLOWED_SCRIPTS), f"unexpected script files in docs/: {js}"
 
 
 def test_images_have_alt_and_svgs_are_labelled(page):
@@ -391,7 +529,7 @@ def test_images_have_alt_and_svgs_are_labelled(page):
 def test_page_structure(page):
     tags = [t for t, _ in page.tags]
     assert tags.count("h1") == 1
-    for sid in ("top", "problem", "how", "results", "learned", "notes", "run", "main"):
+    for sid in ("top", "problem", "how", "results", "learned", "notes", "play", "run", "main"):
         assert sid in page.ids, sid
     assert "footer" in tags and "nav" in tags
     skip = [a for t, a in page.tags if t == "a" and "skip-link" in (a.get("class") or "")]

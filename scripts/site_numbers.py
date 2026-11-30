@@ -23,7 +23,12 @@ reports what is missing) before they exist.
 3. ``docs/assets/demo.gif`` is not byte-identical to ``assets/demo.gif``, or
    ``docs/assets/demo_still.png`` is missing or does not show the GIF's first frame;
 4. a digit appears in visible text that is not covered by ``ALLOWED_LITERALS``
-   (see ``visible_text`` for exactly what counts as visible); an allowed literal
+   (see ``visible_text`` and ``shown_attrs`` for exactly what counts as visible, and
+   ``css_content_text`` for the CSS ``content:`` strings, which count too), or CSS
+   generates text the scan cannot read (``css_display_problems``: ``content:`` with
+   ``attr()``/``counter()``, or a ``counter-*`` property set with a digit). A digit is any character of
+   Unicode category Nd, No or Nl, so superscripts, fullwidth digits, fractions and
+   Roman numerals count as well as 0-9; an allowed literal
    is never used on the page; or an allowed literal is exactly equal to a
    ``NUMBERS`` value (a result must never pass as a structural constant, so
    allow the phrase, e.g. "15% of the time", not the bare "15%");
@@ -36,7 +41,10 @@ reports what is missing) before they exist.
    ``method``, ``demonstration``, ``result``, ``agent`` or ``world model`` (plural
    allowed). Descriptive uses such as "first-visit error" or "the first test
    episode" are fine;
-6. a ``TODO-`` placeholder marker is still on the page (unless ``--allow-todo``).
+6. a ``TODO-`` placeholder marker is still on the page (unless ``--allow-todo``);
+7. ``docs/game_levels.js`` (the rooms of the "Play it yourself" panel) is missing or
+   differs from what ``scripts/site_game_levels.py`` exports from the Python game now.
+   Fill regenerates it.
 """
 
 from __future__ import annotations
@@ -47,6 +55,7 @@ import os
 import re
 import shutil
 import sys
+import unicodedata
 from html.parser import HTMLParser
 from typing import Callable
 
@@ -58,6 +67,8 @@ DEFAULT_DOCS = os.path.join(ROOT, "docs")
 DEFAULT_REGISTRY = os.path.join(ROOT, "scripts", "site_registry.py")
 DEFAULT_FIGURES = os.path.join(ROOT, "scripts", "site_figures.py")
 DEFAULT_GIF = os.path.join(ROOT, "assets", "demo.gif")
+DEFAULT_LEVELS = os.path.join(ROOT, "scripts", "site_game_levels.py")
+LEVELS_JS = "game_levels.js"
 
 # Blocks the page structure needs: the GIF caption (hero), the architecture diagram
 # (how it works), the task-success table and the memory-gain figure (results).
@@ -92,10 +103,35 @@ BLOCK_LEVEL = {
     "tr", "ul", "title", "desc", "text", "tspan", "option", "label", "picture", "img",
 }
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
-# Never visible.
-HIDDEN = {"script", "style", "template", "noscript"}
-# Attributes whose values are read out or shown (alt text, tooltips, labels).
-TEXT_ATTRS = ("alt", "title", "aria-label")
+# Never visible. (<noscript> is not here: readers without JavaScript see it.)
+HIDDEN = {"script", "style", "template"}
+# Attributes whose values are read out or shown (alt text, tooltips, labels, form text, list numbering).
+# Every ``aria-*`` attribute is read too (see ``shown_attrs``), as are ``start`` on ``<ol>`` and the
+# ``content`` of ``<meta>`` descriptions and titles (shown in search results and link previews).
+TEXT_ATTRS = ("alt", "title", "aria-label", "aria-description", "value", "placeholder", "label")
+META_TEXT = {"description", "og:description", "og:title", "twitter:description", "twitter:title"}
+
+
+def shown_attrs(tag: str, attrs) -> list[str]:
+    """Attribute values of one start tag that are shown or read out (see ``TEXT_ATTRS``)."""
+    a = dict(attrs)
+    out = []
+    for k, v in attrs:
+        if not v:
+            continue
+        if k in TEXT_ATTRS or k.startswith("aria-") or (tag == "ol" and k == "start"):
+            out.append(v)
+        elif tag == "meta" and k == "content" and (a.get("name") in META_TEXT or a.get("property") in META_TEXT):
+            out.append(v)
+    return out
+# Unicode categories that count as digits: decimal (0-9, fullwidth, other scripts),
+# other numbers (superscripts, fractions, circled) and letter numbers (Roman numerals).
+DIGIT_CATEGORIES = ("Nd", "No", "Nl")
+
+
+def has_digit(s: str) -> bool:
+    """True if ``s`` contains any digit-like character (see ``DIGIT_CATEGORIES``)."""
+    return any(unicodedata.category(ch) in DIGIT_CATEGORIES for ch in s)
 
 
 # --------------------------------------------------------------------------- registry
@@ -141,7 +177,7 @@ class Registry:
         for i, item in enumerate(reg.allowed):
             if not (isinstance(item, tuple) and len(item) == 2 and all(isinstance(s, str) and s.strip() for s in item)):
                 reg.notes.append(f"ALLOWED_LITERALS[{i}] must be (text, source) with both non-empty: {item!r}")
-            elif not re.search(r"\d", item[0]):
+            elif not has_digit(item[0]):
                 reg.notes.append(f"ALLOWED_LITERALS[{i}] {item[0]!r} has no digit, so it is not needed")
         values = {}
         for k, f in reg.numbers.items():
@@ -260,11 +296,10 @@ class _TextCollector(HTMLParser):
         if tag in HIDDEN:
             self.hidden += 1
         if not self.hidden:
-            for k in TEXT_ATTRS:
-                if a.get(k):
-                    self._nl()
-                    self.parts.append(a[k])
-                    self._nl()
+            for v in shown_attrs(tag, attrs):
+                self._nl()
+                self.parts.append(v)
+                self._nl()
         if tag in BLOCK_LEVEL:
             self._nl()
         if tag in VOID:
@@ -337,9 +372,69 @@ def stray_digits(text: str, allowed: list[tuple[str, str]]) -> list[str]:
         rest = line
         for p in pats:
             rest = p.sub(" ", rest)
-        if re.search(r"\d", rest):
+        if has_digit(rest):
             bad.append(line)
     return bad
+
+
+_CSS_STRING_RE = re.compile(r'"((?:\\.|[^"\\])*)"|\'((?:\\.|[^\'\\])*)\'', re.S)
+_CSS_CONTENT_RE = re.compile(r"""(?<![\w-])content\s*:\s*((?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^;}"'])*)""",
+                             re.I | re.S)
+
+
+def _css_unescape(s: str) -> str:
+    """Decode CSS escapes: ``\\2014`` (hex, optional trailing space) and ``\\"`` (literal)."""
+    def one(m):
+        if m.group(1):
+            cp = int(m.group(1), 16)
+            return chr(cp) if 0 < cp <= 0x10FFFF else "\ufffd"
+        return m.group(2)
+    return re.sub(r"\\(?:([0-9a-fA-F]{1,6})\s?|(.))", one, s, flags=re.S)
+
+
+def css_content_text(css: str) -> str:
+    """The strings a stylesheet shows through ``content:`` (pseudo-elements), one per line, escapes decoded."""
+    css = re.sub(r"/\*.*?\*/", " ", css, flags=re.S)
+    out = []
+    for m in _CSS_CONTENT_RE.finditer(css):
+        for sm in _CSS_STRING_RE.finditer(m.group(1)):
+            out.append(_css_unescape(sm.group(1) if sm.group(1) is not None else sm.group(2)))
+    return "\n".join(out)
+
+
+_CSS_COUNTER_RE = re.compile(r"(?<![\w-])(counter-(?:reset|set|increment))\s*:\s*([^;}]*)", re.I)
+_CSS_GENERATED_RE = re.compile(r"(?<![\w-])(attr|counters?)\s*\(", re.I)
+
+
+def css_display_problems(css: str) -> list[str]:
+    """CSS that makes the page show text the digit scan cannot read: ``content:`` built from ``attr()``,
+    ``counter()`` or ``counters()``, and a counter property set with a digit (``counter-reset:
+    list-item 5`` renumbers an ordinary list's markers)."""
+    css = re.sub(r"/\*.*?\*/", " ", css, flags=re.S)
+    bad = []
+    for m in _CSS_CONTENT_RE.finditer(css):
+        unquoted = _CSS_STRING_RE.sub(" ", m.group(1))
+        g = _CSS_GENERATED_RE.search(unquoted)
+        if g:
+            bad.append(f"content: uses {g.group(1).lower()}(): {' '.join(m.group(0).split())[:120]!r}")
+    for m in _CSS_COUNTER_RE.finditer(css):
+        if has_digit(m.group(2)):
+            bad.append(f"{m.group(1).lower()} with a digit: {' '.join(m.group(0).split())[:120]!r}")
+    return bad
+
+
+def page_css(html: str, docs: str) -> list[tuple[str, str]]:
+    """(where, css) for every inline <style> element, every style="" attribute and every .css file under ``docs``."""
+    out = [(f"inline <style> #{i + 1}", m.group(1))
+           for i, m in enumerate(re.finditer(r"<style\b[^>]*>(.*?)</style\s*>", html, re.S | re.I))]
+    out += [(f"style attribute #{i + 1}", m.group(2))
+            for i, m in enumerate(re.finditer(r"\sstyle\s*=\s*([\"'])(.*?)\1", html, re.S | re.I))]
+    for root, _, files in os.walk(docs):
+        for f in sorted(files):
+            if f.endswith(".css"):
+                path = os.path.join(root, f)
+                out.append((os.path.relpath(path, docs), open(path, encoding="utf-8").read()))
+    return out
 
 
 def forbidden_words(text: str) -> list[str]:
@@ -383,8 +478,22 @@ def same_bytes(a: str, b: str) -> bool:
 # --------------------------------------------------------------------------- main
 
 
+def levels_js(levels: str = DEFAULT_LEVELS) -> tuple[str | None, str | None]:
+    """(contents of docs/game_levels.js as the Python game exports it now, error)."""
+    try:
+        mod = _load_module(levels, "_site_game_levels")
+        if mod is None:
+            return None, f"level exporter not found: {levels}"
+        if list(mod.SEEDS) != mod.level_seeds():
+            return None, f"{levels}: SEEDS do not follow the stated selection rule ({mod.level_seeds()})"
+        return mod.render_js(), None
+    except Exception as e:  # noqa: BLE001 - report, do not crash the check
+        return None, f"level exporter {levels} raised {type(e).__name__}: {e}"
+
+
 def run(docs: str = DEFAULT_DOCS, registry: str = DEFAULT_REGISTRY, figures: str = DEFAULT_FIGURES,
-        gif: str = DEFAULT_GIF, check: bool = False, allow_todo: bool = False, out=print) -> int:
+        gif: str = DEFAULT_GIF, check: bool = False, allow_todo: bool = False, out=print,
+        levels: str = DEFAULT_LEVELS) -> int:
     reg = Registry.load(registry, figures)
     page = os.path.join(docs, "index.html")
     html = open(page, encoding="utf-8").read()
@@ -392,6 +501,10 @@ def run(docs: str = DEFAULT_DOCS, registry: str = DEFAULT_REGISTRY, figures: str
     errors = list(reg.notes) + errors
     gif_dst = os.path.join(docs, "assets", "demo.gif")
     png_dst = os.path.join(docs, "assets", "demo_still.png")
+    lv_dst = os.path.join(docs, LEVELS_JS)
+    lv_js, lv_err = levels_js(levels)
+    if lv_err:
+        errors.append(lv_err)
 
     if check:
         if filled != html:
@@ -405,6 +518,11 @@ def run(docs: str = DEFAULT_DOCS, registry: str = DEFAULT_REGISTRY, figures: str
             errors.append(f"{gif_dst} is missing or differs from {gif}")
         if not still_matches(gif, png_dst):
             errors.append(f"{png_dst} is missing or is not the GIF's first frame")
+        if lv_js is not None:
+            cur = open(lv_dst, encoding="utf-8").read() if os.path.exists(lv_dst) else None
+            if cur != lv_js:
+                errors.append(f"{lv_dst} is missing or stale: it differs from what {levels} exports "
+                              f"from the Python game (run python scripts/site_numbers.py)")
     else:
         if errors:
             for e in errors:
@@ -416,6 +534,9 @@ def run(docs: str = DEFAULT_DOCS, registry: str = DEFAULT_REGISTRY, figures: str
             shutil.copyfile(gif, gif_dst)
         if not still_matches(gif, png_dst):
             write_still(gif, png_dst)
+        cur = open(lv_dst, encoding="utf-8").read() if os.path.exists(lv_dst) else None
+        if cur != lv_js:
+            open(lv_dst, "w", encoding="utf-8").write(lv_js)
         if filled != html:
             open(page, "w", encoding="utf-8").write(filled)
         out(f"updated {page}")
@@ -424,6 +545,15 @@ def run(docs: str = DEFAULT_DOCS, registry: str = DEFAULT_REGISTRY, figures: str
     text = visible_text(filled)
     for line in stray_digits(text, reg.allowed):
         errors.append(f"digit in visible text not generated and not in ALLOWED_LITERALS: {line[:160]!r}")
+    css_text = []
+    for where, css in page_css(filled, docs):
+        shown = css_content_text(css)
+        css_text.append(shown)
+        for line in stray_digits(shown, reg.allowed):
+            errors.append(f"digit in CSS content: string in {where} not in ALLOWED_LITERALS: {line[:160]!r}")
+        for problem in css_display_problems(css):
+            errors.append(f"CSS in {where} shows text the digit scan cannot read: {problem}")
+    errors += [f"forbidden word {h} (CSS content:)" for h in forbidden_words("\n".join(css_text))]
     errors += [f"forbidden word {h}" for h in forbidden_words(visible_text(filled, keep_generated=True))]
     if not allow_todo:
         for m in sorted(set(TODO_RE.findall(filled))):
@@ -449,8 +579,9 @@ def main(argv=None) -> int:
     ap.add_argument("--registry", default=DEFAULT_REGISTRY, help="path of the NUMBERS/BLOCKS/ALLOWED_LITERALS module")
     ap.add_argument("--figures", default=DEFAULT_FIGURES, help="path of the figure BLOCKS module")
     ap.add_argument("--gif", default=DEFAULT_GIF, help="source GIF copied to <docs>/assets/demo.gif")
+    ap.add_argument("--levels", default=DEFAULT_LEVELS, help="level exporter that writes <docs>/game_levels.js")
     a = ap.parse_args(argv)
-    return run(a.docs, a.registry, a.figures, a.gif, check=a.check, allow_todo=a.allow_todo)
+    return run(a.docs, a.registry, a.figures, a.gif, check=a.check, allow_todo=a.allow_todo, levels=a.levels)
 
 
 if __name__ == "__main__":
