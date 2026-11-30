@@ -42,9 +42,9 @@ Command: `uv run python -c "import sys; sys.path.insert(0,'scripts'); import sit
 | mg_first_bin_max | 2 | upper end of the first bin label |
 | mg_min_detour | 3 | lower end of the second bin label |
 | mg_max_detour | 41+ | last bin label |
-| mg_adv_first_bin_pts | 41 | 100 × paired_diff_MG_rel_episodic_minus_none["1-2"].diff (percentage points) |
-| mg_adv_second_bin_pts | 84 | 100 × paired_diff_MG_rel_episodic_minus_none["3-5"].diff |
-| mg_adv_after_second_pts | 74–77 | 100 × min/max of that diff over bins after 3-5 (6-10 to 41+) |
+| mg_adv_first_bin_pts | 40 | `mg_adv_shown("1-2")`: whole-percent main["1-2"].episodic.MG_rel minus whole-percent main["1-2"].none.MG_rel (78 − 38); a difference of rounded values (M7b) |
+| mg_adv_second_bin_pts | 84 | `mg_adv_shown("3-5")`: 78 − (−6) |
+| mg_adv_after_second_pts | 74–77 | min/max of `mg_adv_shown` over bins after 3-5: 6-10 77, 11-20 77, 21-40 74, 41+ 76 |
 | copy_last_rel_min | −6% | min of main[bin].copy_last.MG_rel (MG / E_ctrl), all six bins |
 | copy_last_rel_max | −3% | max of the same |
 | copy_last_n_excl | 4 | number of bins whose main[bin].copy_last.MG_ci excludes 0 |
@@ -84,6 +84,8 @@ Command: `uv run python -c "import sys; sys.path.insert(0,'scripts'); import sit
 | ft_stay_light_steps | 952 | finetune_light.json data_check.light_train.action_at_t_is_STAY |
 | ft_light3_steps | 16,602 | data_check.light_train["n_light_in_view_t-1_t_t+1"] |
 | ft_stay_light_frac | 5.7% | data_check.light_train.frac_STAY_action_among_light_in_view_3 |
+
+**Advantage in section 5(c) is a difference of rounded values (M7b).** The figure shows each model's relative gain rounded to a whole percent, so the text's advantage is computed from those same rounded values (`mg_adv_shown` in `scripts/site_registry.py`, the one helper behind all three keys; `tests/test_site.py::test_memory_gain_advantage_is_difference_of_shown_values` reads the figure's tooltips on the page and checks displayed difference = displayed memory − displayed no-memory for every bin). Displayed per bin: 1-2 78 − 38 = 40; 3-5 78 − (−6) = 84; 6-10 78 − 1 = 77; 11-20 77 − 0 = 77; 21-40 77 − 3 = 74; 41+ 77 − 1 = 76. The unrounded paired differences (memory_gain.json `paired_diff_MG_rel_episodic_minus_none[bin].diff`, as RESULTS.md M3 reports them) are 40.5, 84.2, 76.9, 76.9, 73.9 and 75.6 points; rounding each of those gives 41, 84, 77, 77, 74, 76, so only the 1-2 bin differs (41 before M7b, 40 now), and the "84" and the later-bin range 74–77 are the same under either rule.
 
 Blocks: `gif_caption` (same facts and selection logic as README's generated `gif` block; rule string read from `demo/record.py` RULE; starts at "Same room, same walk..." since the legend above it names left and right), `task_table` (task_success.json table.pooled, four agents, Wilson CIs under each rate, n_success / n; level parsed from config.ci), `ablation_table` (ablation_pure_jepa_memory.json content_probes, three rows: pure JEPA with memory, episodic with content term, random-init encoder; key_in_view and rug_present_inner8, linear with MLP underneath; test_episodes from config). Figure blocks (`scripts/site_figures.py`): `fig_memory_gain` (interval level parsed from memory_gain.json config.bootstrap; the description's interval-width and includes-zero statements are computed), `fig_architecture`.
 
@@ -139,6 +141,7 @@ Agreement with README's generated block: 86% / 35% / 300 episodes (gif and numbe
 - Balanced accuracy: guessing scores one half. Definition of balanced accuracy for a two-class label (m2_checks.json key_visible baseline_balanced_accuracy = 0.5).
 - Mechanism: loss rewards only what is predictable from (z, action); content entering view is not; not salience, not capacity. D9; README Honest notes "Not pure JEPA".
 - Fix: head rebuilding per-cell mean colour, jointly trained at weight [w_content]; uses only seen pixels, no ground-truth leak; reconstruction term, not pure JEPA. D9, D11.
+- Sentence under the probe table (M7b): an untrained encoder still passes on much of what is in the pixels, so a probe finds the key and rugs in it; prediction loss alone throws away what it cannot predict (the D9 finding, made on an earlier model); the top row, below the bottom row even with memory from the start, is consistent with that (stated as consistency, not cause: the ablation does not test the mechanism; wording changed after the M7b review); the content term brings the rugs back to the untrained level and the key only part of the way. Sources: D9 (random-init encoder 0.97+, trained z drops content; "on first visits content still only adds error"); ablation_pure_jepa_memory.json content_probes: pure < random-init for key and rugs with both probes (0.56/0.61 vs 0.73/0.94; 0.83/0.86 vs 0.98/0.97); content-term rugs 0.97/0.98 vs 0.98/0.97 (level); content-term key 0.71/0.88 between pure 0.56/0.61 and random-init 0.73/0.94. "Much of", not "everything": the linear probe finds the key at only 0.73 in the untrained encoder. Guarded by `tests/test_site.py::test_ablation_reading_sentence_matches_table`.
 - Ablation (a training run with one ingredient removed), all three rows from ablation_pure_jepa_memory.json on the same probes and frames: pure JEPA with memory from the start: rugs [abl_pure_rugs], key [abl_pure_key]; content-term model: rugs [abl_epi_rugs] (the untrained encoder's level, [abl_rand_rugs]), key [abl_epi_key], below the untrained encoder's [abl_rand_key] with both probes (0.71 < 0.73 linear, 0.88 < 0.94 MLP); the fix is partial for the key. Ablation table block (generated). RESULTS.md M3 "Ablation" table (rug_present_inner8, key_in_view); D9 (ablation planned).
 (b)
 - Light slides along a [light_track_len]-cell rail, one cell per step. D17; light.json config.light.
@@ -148,7 +151,7 @@ Agreement with README's generated block: 86% / 35% / 300 episodes (gif and numbe
 - On [light_stayed_n] frames where the agent did not move ([light_val_stay_n] STAY actions and [light_val_bump_n] wall bumps): old cell [light_stayed_old], true next cell [light_stayed_true]; predictor copies the frame. RESULTS.md M6 item 6, "Predictor, one step" table and M6b data-check table (light_val: 131 STAY, 159 position unchanged); D18.
 - Stepped slots freeze then fade: [slot_decay_series]. RESULTS.md M6 "stepped slots that show the light" table; D18.
 - Direction is in the input: context probe [light_ctx_probe_mlp] vs predictor [light_all_true]. RESULTS.md M6 "Is the direction in the predictor's input?"
-- Predictive beat static with separated [light_ci_level] CIs in [light_bins_pred_wins] of [light_bins_out_of_view] out-of-view bins, and was worse with separated CIs in [light_bins_pred_worse_n] of them ([light_bins_pred_worse]). light.json bins_where_predictive_beats_static_nonoverlap (computed excluding bin 0, `eval/light.py:646`) and where_is_light_acc (static vs predictive CIs); RESULTS.md M6 item 8 and "Where is the light now?" table; D18.
+- (Plain-language form, M7b.) The comparison of the two memories at locating the light is split by how long ago the light was last seen into [light_bins_out_of_view] ranges of delay; "reliably" is defined once as "the [light_ci_level] intervals do not overlap"; predictive was reliably better at [light_bins_pred_wins] of those [light_bins_out_of_view] delays and reliably worse at [light_bins_pred_worse_n] of them ([light_bins_pred_worse] steps after the light was last seen). Same facts as the earlier "beat static memory, with separated intervals, in 0 of the 6 out-of-view time bins ... worse in 3". "At locating the light": light.json where_is_light_acc (light-cell accuracy) and D18 ("not better than static at locating the light in any steps-since-seen bin with separated CIs"). light.json bins_where_predictive_beats_static_nonoverlap (computed excluding bin 0, `eval/light.py:646`) and where_is_light_acc (static vs predictive CIs); RESULTS.md M6 item 8 and "Where is the light now?" table; D18.
 - Training stopped at [light_steps_done] of [light_steps_planned]. RESULTS.md M6 item 2; D18.
 - Fine-tune: predictor only, frozen latents, [ft_steps] steps; error fell [ft_mse_drop]; moved [ft_moved_true_before] → [ft_moved_true_after]; stayed [ft_stayed_true_after]. RESULTS.md M6b items 1-3; D19.
 - Both success criteria set in advance for the stretch goal still fail. RESULTS.md M6b item 5 and bars table; D19.
@@ -159,7 +162,7 @@ Agreement with README's generated block: 86% / 35% / 300 episodes (gif and numbe
 (c)
 - Plan expected growth; it is flat at [mg_epi_rel_range_all] in every bin. CLAUDE.md milestone 3 wording; D13; RESULTS.md M3 item 2.
 - Room never changes, memory never fades; same problem: find the right slot and use it. D13; RESULTS.md M3 item 2.
-- Advantage over no-memory grows from [mg_adv_first_bin_pts] percentage points (bin [mg_first_bin]) to [mg_adv_second_bin_pts] (bin [mg_second_bin]) because of the [context_frames]-frame context; in the bins after that [mg_adv_after_second_pts] points. RESULTS.md M3 item 2 and relative-gain table; D13.
+- Advantage over no-memory grows from [mg_adv_first_bin_pts] percentage points (bin [mg_first_bin]) to [mg_adv_second_bin_pts] (bin [mg_second_bin]) because of the [context_frames]-frame context; in the bins after that [mg_adv_after_second_pts] points. Differences of the displayed rounded values (see the note under the registry table); RESULTS.md M3 item 2 and relative-gain table (unrounded +0.405, +0.842, ...); D13.
 - Detour length should matter in a world that changes while unseen. D13.
 
 ### 6. Honest notes (all eleven README bullets, same order)
@@ -177,6 +180,7 @@ Agreement with README's generated block: 86% / 35% / 300 episodes (gif and numbe
 
 ### 7. Run it yourself
 - Runs on an M1 MacBook Air with 8 GB. README.md "Quick start" heading; CLAUDE.md hardware budget.
+- The code is in the repository on GitHub; `git clone https://github.com/anirudhmazumder/dark-room-mem-jepa.git`, `cd dark-room-mem-jepa` (M7b; `git remote -v` of this working tree).
 - `uv sync` installs Python 3.11 and packages; `uv run python -m demo.run` opens the window. README.md "Quick start"; D1.
 - Trained models (about 8 MB) included, nothing needs training. README.md "Quick start"; D16.
 - Controls M / R / Space / Esc and what M does. README.md "Controls" and "What M does, exactly"; `demo/run.py`.
@@ -186,4 +190,8 @@ Agreement with README's generated block: 86% / 35% / 300 episodes (gif and numbe
 - Every result number generated from `results/`; structural constants (grid size, view size) come from the code; RESULTS.md has tables, DECISIONS.md judgment calls. README.md last line; RESULTS.md header; `scripts/site_registry.py` ALLOWED_LITERALS (sources per entry).
 
 ### 8. Footer
-- "Part of ongoing research on memory in JEPA world models; full results coming." Brief section 8 (fixed sentence). Placeholder link with `PLACEHOLDER: research write-up URL`.
+- "Part of ongoing research on memory in JEPA world models; full results coming." Brief section 8 (fixed sentence). "Research write-up: link coming." is plain text since M7b (no anchor), still marked with the comment `PLACEHOLDER: research write-up URL`.
+- "Code, results and decision log: the repository on GitHub", linking https://github.com/anirudhmazumder/dark-room-mem-jepa (M7b; the owner allowed the repository URL on the page).
+
+### Links (M7b)
+GitHub Pages serves only `docs/`, so references to repository files are absolute links under `REPO_URL` (`scripts/site_numbers.py`, defined once). `--check` and `tests/test_site.py` refuse any other external URL, any `blob` link to a file git does not track and any `tree` link with no tracked file under it (`git ls-files`, so untracked or ignored files that would 404 on GitHub fail; without git the check fails rather than falling back), any external URL in a loading attribute or a CSS `url(...)`, and any local reference that does not resolve to a file inside `docs/`. URLs are normalised as a browser does first (character references decoded, tab/newline/CR removed, backslashes read as slashes). Links on the page: the repository itself (run section and footer); `blob/main/DECISIONS.md` (on the first decision id, D15 in the planner paragraph, and on `DECISIONS.md` in the run section); `blob/main/RESULTS.md` (honest note 9 and the run section); `tree/main/results` (run section); `blob/main/tests/test_site_game.py` (play panel caption). The clone command in the run section is `git clone https://github.com/anirudhmazumder/dark-room-mem-jepa.git` then `cd dark-room-mem-jepa` (shell text, not a link).

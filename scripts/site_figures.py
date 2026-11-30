@@ -91,9 +91,14 @@ def t(x, y, s, cls="t", anchor=None, extra="") -> str:
 
 
 def svg_open(sid: str, w: int, h: int, cls: str, title: str, desc: str, css: str) -> str:
+    """Opening tag, <title> and <desc>. The title is the accessible name (aria-labelledby) and the
+    desc the accessible description (aria-describedby), so assistive technology announces a short
+    name followed by the full text alternative. The page shows one of the two variants of each
+    figure and hides the other with display:none, which also removes it from the accessibility tree."""
     return (
         f'<svg id="{sid}" class="{cls}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" '
-        f'width="100%" role="img" aria-labelledby="{sid}-title {sid}-desc" preserveAspectRatio="xMidYMid meet">'
+        f'width="100%" role="img" aria-labelledby="{sid}-title" aria-describedby="{sid}-desc" '
+        f'preserveAspectRatio="xMidYMid meet">'
         f'<title id="{sid}-title">{escape(title, quote=False)}</title>'
         f'<desc id="{sid}-desc">{escape(desc, quote=False)}</desc>'
         f"<style>{css}</style>"
@@ -687,7 +692,8 @@ def preview_html() -> str:
     def strip_ids(svg, suffix):
         # duplicate copies on one page need unique ids
         return svg.replace('id="dr-', f'id="{suffix}dr-').replace("#dr-", f"#{suffix}dr-").replace(
-            'labelledby="dr-', f'labelledby="{suffix}dr-').replace(" dr-arch-", f" {suffix}dr-arch-").replace(
+            'labelledby="dr-', f'labelledby="{suffix}dr-').replace(
+            'describedby="dr-', f'describedby="{suffix}dr-').replace(" dr-arch-", f" {suffix}dr-arch-").replace(
             "url(#", "url(#")
 
     parts = [

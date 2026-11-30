@@ -161,18 +161,27 @@ def _excludes_zero(ci) -> bool:
     return ci[0] > 0 or ci[1] < 0
 
 
-def _adv(b: str) -> float:
-    """Advantage of the memory model over the no-memory model in one bin (difference in MG_rel)."""
-    return load("memory_gain")["paired_diff_MG_rel_episodic_minus_none"][b]["diff"]
+def whole_pct(x: float) -> int:
+    """A fraction as the whole percent the page shows for it: 0.377 -> 38, -0.058 -> -6.
+
+    Same rounding as ``pct``/``spct`` here and ``pct`` in ``scripts/site_figures.py`` (the
+    memory-gain figure's labels, tooltips and description), so values agree everywhere."""
+    return int(f"{100 * x:.0f}")
 
 
-def _pts(x: float) -> str:
-    """Difference of two fractions as whole percentage points: 0.405 -> '41'."""
-    return f"{100 * x:.0f}"
+def mg_adv_shown(b: str) -> int:
+    """Advantage of the memory model over the no-memory model in one memory-gain bin, in
+    percentage points, as a difference of the DISPLAYED values: each model's relative gain
+    (memory_gain.json main[b][model].MG_rel) is rounded to a whole percent first, then subtracted,
+    so a reader who subtracts the figure's two numbers gets the number in the text (78% - 38% = 40,
+    where the unrounded paired difference, paired_diff_MG_rel_episodic_minus_none[b].diff, is 40.5).
+    The only source of every displayed advantage on the page."""
+    e = load("memory_gain")["main"][b]
+    return whole_pct(e["episodic"]["MG_rel"]) - whole_pct(e["none"]["MG_rel"])
 
 
-def _pts_range(v: list[float]) -> str:
-    a, b = _pts(min(v)), _pts(max(v))
+def _pts_range(v: list[int]) -> str:
+    a, b = str(min(v)), str(max(v))
     return a if a == b else f"{a}–{b}"
 
 
@@ -247,10 +256,11 @@ NUMBERS: dict[str, Callable[[], str]] = {
     "mg_first_bin_max": lambda: _mg_bins(False)[0][0].split("-")[1],
     "mg_min_detour": lambda: _mg_bins()[0][0].split("-")[0],
     "mg_max_detour": lambda: _bin(_mg_bins()[-1][0]),
-    # advantage of memory over no memory (difference in relative gain), in percentage points
-    "mg_adv_first_bin_pts": lambda: _pts(_adv(_mg_bins(False)[0][0])),
-    "mg_adv_second_bin_pts": lambda: _pts(_adv(_mg_bins(False)[1][0])),
-    "mg_adv_after_second_pts": lambda: _pts_range([_adv(b) for b, _ in _mg_bins(False)[2:]]),
+    # advantage of memory over no memory (difference in relative gain), in percentage points:
+    # differences of the rounded values the figure shows (mg_adv_shown), not rounded differences
+    "mg_adv_first_bin_pts": lambda: str(mg_adv_shown(_mg_bins(False)[0][0])),
+    "mg_adv_second_bin_pts": lambda: str(mg_adv_shown(_mg_bins(False)[1][0])),
+    "mg_adv_after_second_pts": lambda: _pts_range([mg_adv_shown(b) for b, _ in _mg_bins(False)[2:]]),
     # sanity controls, relative to the first-visit error like the figure (all bins, as RESULTS.md M3 item 3)
     "copy_last_rel_min": lambda: spct(min(e["copy_last"]["MG_rel"] for _, e in _mg_bins(False))),
     "copy_last_rel_max": lambda: spct(max(e["copy_last"]["MG_rel"] for _, e in _mg_bins(False))),

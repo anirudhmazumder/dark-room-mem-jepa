@@ -708,15 +708,6 @@ table.results td.probes .probe-k {
 }
 .site-footer p { margin-bottom: 0.6em; }
 
-.placeholder-label { color: var(--muted); }
-.placeholder-link {
-  display: inline-block;
-  border: 1px dashed var(--muted);
-  border-radius: 6px;
-  padding: 0.2em 0.6em;
-  text-decoration: none;
-}
-
 /* ------------------------------------------------------------------ motion */
 
 @media (prefers-reduced-motion: reduce) {
