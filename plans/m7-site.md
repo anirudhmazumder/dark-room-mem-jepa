@@ -74,3 +74,25 @@ Reads the page against README, RESULTS and DECISIONS; checks every number and cl
 ## Stretch (only after the core is approved)
 
 A "play it yourself" panel: a JS port of `game/` rules (keyboard and on-screen buttons, flashlight view next to the true map, no model in the browser), with a test that replays seeded action sequences through both the Python game and the JS port (via `node` if installed, otherwise skipped with a stated reason) and compares positions, walls, key and observations.
+
+## Stretch brief (added after the core was approved)
+
+Core review: APPROVE WITH FIXES, then APPROVE after the fix pass. The stretch goes ahead with one implementer, who also closes the reviewer's two remaining should-fix items.
+
+### "Play it yourself" panel
+
+A new section between "Honest notes" and "Run it yourself" (id `play`, added to the contents list): the Dark Room game running in the browser. Left: what the agent sees (the flashlight view). Right: the true map, hidden behind a "show the real room" toggle that is off by default, so the reader feels the problem first. No model in the browser, and the text must say so: this is the game the agent plays, played by you.
+
+- **Rules are a JS port of `game/dark_room.py` and `game/render.py`**: actions, walls, doorway, key pickup with pickup enabled from the start, the 5×5 view, rendering colours, floor gradient, rugs. Read both files completely before writing a line; do not change them.
+- **Rooms come from Python, not from a JS random generator.** The Python game draws rooms with numpy's `default_rng`, which a JS port cannot reproduce bit for bit without reimplementing numpy. So `scripts/site_game_levels.py` asks the real game for the full initial state of a fixed list of seeds (about 12, stated in the script) and writes `docs/game_levels.js` (a plain script that assigns one global; `file://` safe, no `fetch`). `scripts/site_numbers.py` fill regenerates it and `--check` fails if it is stale. "New room" cycles through these rooms. Say in the panel's caption that the rooms are a fixed set exported from the Python game.
+- **Files:** `docs/game.js` (pure rules + renderer, usable from Node without a DOM: export the step and render functions when `module` exists), `docs/game_ui.js` (canvas, keyboard, buttons), `docs/game_levels.js` (generated), `scripts/site_game_levels.py`, `tests/test_site_game.py`.
+- **Parity test (the point of the stretch):** for at least 5 seeds × 3 seeded action sequences of at least 60 steps (including wall bumps, the doorway, stay, and walking onto the key), run the Python game and the JS port (through `node`, which is installed, v24; skip with a stated reason if `node` is missing) and compare at every step: agent position, key picked up or not, done/reward flags as far as the port models them, key visibility, and the full 20×20×3 observation pixel for pixel. Any mismatch fails. The test must fail if a rule in `game.js` is changed (demonstrate with one mutation in your report; do not leave the mutation in).
+- **Controls:** arrow keys and WASD only while the panel has focus (never hijack page scrolling otherwise; show a visible focus ring and a "click or tab here to play" hint), on-screen buttons for touch (at least 44px targets), a stay button, "new room", the map toggle, a step counter and a "you found the key in N steps" message. Canvas drawn crisp (`image-rendering: pixelated`), scaled by CSS, never wider than the screen at 360px. Works with JS off in the sense that the rest of the page is unaffected and the panel shows a one-line fallback. `prefers-reduced-motion`: no animation is needed at all; do not add any.
+- **Accessibility:** the canvases have `role="img"` and a live text status ("You are in the left room. The key is not in view.") updated each step from game state, so the panel is usable without seeing the canvas.
+- **Number rule:** static text in the panel obeys the same no-stray-digit rule; dynamic counters written by JS are fine. Colours in the game canvases are the game's own (they are the game); the panel chrome uses the page's CSS variables and works in light and dark.
+- **Weight:** `docs/` stays under 2 MB; no external requests; no trackers; the tests in `tests/test_site.py` that forbid `<script>`-related things must be updated deliberately (local scripts only, no inline event handlers, no `fetch`, no network), not deleted.
+
+### Reviewer's remaining should-fix items
+
+1. `--check` holes: also scan CSS `content:` strings (inline `<style>` and `docs/style.css`), the attributes `value`, `placeholder`, `aria-description`, and treat Unicode digit-like characters (categories Nd, No, Nl, including superscripts and fullwidth) as digits. Add a test per case.
+2. Ablation table: the MLP probe value under the linear one is styled like the task table's confidence interval and reads as one. Label both values or give them equal weight (e.g. two sub-columns, or "linear 0.56 · MLP 0.61"), still fitting 360px without sideways scroll.
