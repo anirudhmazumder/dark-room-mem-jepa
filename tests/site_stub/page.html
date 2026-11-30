@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Stub page</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<main id="main">
+<header class="hero" id="top">
+<h1>Stub page</h1>
+<p>With memory <strong><!--n:succ_on-->old<!--/n--></strong>, without <!--n:succ_none-->old<!--/n-->,
+over <!--n:n_episodes-->old<!--/n--> episodes and <!--n:params-->old<!--/n--> parameters.</p>
+<figure><img src="assets/demo.gif" alt="The agent in a dark room">
+<figcaption>
+<!-- BEGIN GENERATED: gif_caption -->
+<!-- END GENERATED: gif_caption -->
+</figcaption></figure>
+</header>
+<section id="how">
+<p>It sees a 5&times;5 window and runs on an <b>8</b> GB laptop (see D1).</p>
+<p>Inline code outside the run section is checked: <code>python -m demo.run</code>.</p>
+</section>
+<section id="how2">
+<figure>
+<!-- BEGIN GENERATED: fig_architecture -->
+<!-- END GENERATED: fig_architecture -->
+</figure>
+</section>
+<section id="results">
+<div class="table-wrap">
+<!-- BEGIN GENERATED: task_table -->
+<!-- END GENERATED: task_table -->
+</div>
+<figure>
+<!-- BEGIN GENERATED: fig_memory_gain -->
+<!-- END GENERATED: fig_memory_gain -->
+</figure>
+</section>
+<section id="run">
+<pre><code>uv sync
+uv run python -m demo.run --seed 1200000</code></pre>
+</section>
+</main>
+<script>var x = 12345;</script>
+<style>.a { width: 42px; }</style>
+</body>
+</html>
