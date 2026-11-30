@@ -27,6 +27,8 @@ def make_site(tmp_path, page=os.path.join(STUB, "page.html")):
     d = tmp_path / "docs"
     d.mkdir()
     shutil.copyfile(page, d / "index.html")
+    if page == os.path.join(STUB, "page.html"):
+        (d / "style.css").write_text("")  # the stub page links it; --check requires local references to resolve
     return d
 
 
@@ -469,6 +471,8 @@ def _urls(page):
 
 def test_every_local_reference_resolves(page):
     for tag, k, url in _urls(page):
+        if tag == "a" and k == "href" and url.startswith(sn.REPO_URL):
+            continue  # links into the repository: test_external_links_point_only_into_the_repository
         if url.startswith("#"):
             assert url[1:] in page.ids, f"<{tag} {k}={url!r}> points to a missing id"
             continue
@@ -480,11 +484,20 @@ def test_every_local_reference_resolves(page):
         assert os.path.isfile(path), f"<{tag} {k}={url!r}> does not resolve to a file in docs/"
 
 
+# A plain <a href="..."> into the public repository; the only external URL allowed anywhere in docs/.
+_REPO_LINK_RE = re.compile(r"(<a\s(?:[^>]*\s)?)href=\"" + re.escape(sn.REPO_URL) + r"(?:/[^\"]*)?\"", re.I)
+
+
 def test_no_remote_resources():
+    """Nothing in docs/ loads anything from another host. Narrowed in M7b: links (not loads) to the
+    repository, as a plain <a href> starting with REPO_URL, are allowed; any other external
+    href/src/srcset/url() still fails, and so does a repository URL in a loading attribute."""
     for root, _, files in os.walk(DOCS):
         for f in files:
             if f.endswith((".html", ".css", ".js", ".svg")):
                 s = open(os.path.join(root, f), encoding="utf-8").read()
+                if f.endswith(".html"):
+                    s = _REPO_LINK_RE.sub(r"\1", s)
                 assert not re.search(r"(src|href|srcset|url)\s*[=(]\s*[\"']?\s*(https?:)?//", s, re.I), f
                 assert not re.search(r"@import|fetch\(|XMLHttpRequest|<iframe", s, re.I), f
                 # The play panel's scripts may not reach the network or store anything either.
@@ -537,9 +550,267 @@ def test_page_structure(page):
     sources = [a for t, a in page.tags if t == "source"]
     assert any(a.get("media") == "(prefers-reduced-motion: reduce)" and a.get("srcset", "").endswith(".png")
                for a in sources)
-    html = open(os.path.join(DOCS, "index.html"), encoding="utf-8").read()
-    assert 'data-placeholder="research-write-up"' in html
     assert os.path.isfile(os.path.join(DOCS, ".nojekyll"))
+
+
+def test_no_anchor_goes_nowhere(page):
+    """M7b: every <a> leads somewhere: no bare "#", no empty href, no link to its own id (the old
+    research write-up placeholder did that; it is plain text now)."""
+    anchors = [a for t, a in page.tags if t == "a"]
+    assert anchors
+    for a in anchors:
+        href = a.get("href")
+        assert href is not None and href.strip() not in ("", "#"), f"<a {a}> goes nowhere"
+        if href.startswith("#") and a.get("id"):
+            assert href[1:] != a["id"], f"<a {a}> points to itself"
+    footer = open(os.path.join(DOCS, "index.html"), encoding="utf-8").read().split('<footer class="site-footer">')[1]
+    assert "Part of ongoing research on memory in JEPA world models; full results coming." in footer
+    assert "placeholder-link" not in footer and "data-placeholder" not in footer
+
+
+# --------------------------------------------------------------------------- M7b: links into the repository
+
+
+def _abs_links(page):
+    return [(t, k, u) for t, k, u in _urls(page) if re.match(r"^[a-z][a-z0-9+.-]*:|^//", u, re.I)
+            and not u.startswith("data:")]
+
+
+def test_external_links_point_only_into_the_repository(page):
+    """Every absolute URL on the page is a plain <a href> starting with REPO_URL, and the file or
+    directory it names exists in the working tree (Pages serves only docs/, so repo files are
+    linked on GitHub)."""
+    links = _abs_links(page)
+    assert links, "the page should link to the repository"
+    for tag, k, url in links:
+        assert (tag, k) == ("a", "href"), f"<{tag} {k}={url!r}>: only links may leave docs/"
+        assert url == sn.REPO_URL or url.startswith(sn.REPO_URL + "/"), url
+        m = re.fullmatch(re.escape(sn.REPO_URL) + r"(?:/(blob|tree)/main/([^?#]+))?", url)
+        assert m, f"{url!r} is neither the repository nor a blob/main or tree/main path"
+        if m.group(1):
+            # Tracked by git, not merely on disk: untracked or ignored files would 404 on GitHub.
+            tracked = sn.tracked_files(ROOT)
+            path = m.group(2).rstrip("/")
+            if m.group(1) == "blob":
+                assert path in tracked, f"{url!r}: not a file tracked by git"
+            else:
+                assert any(f.startswith(path + "/") for f in tracked), f"{url!r}: no tracked file under it"
+    html = open(os.path.join(DOCS, "index.html"), encoding="utf-8").read()
+    assert sn.external_link_problems(html) == []
+    hrefs = {u for _, _, u in links}
+    for path in ("blob/main/RESULTS.md", "blob/main/DECISIONS.md", "tree/main/results", "blob/main/tests/test_site_game.py"):
+        assert f"{sn.REPO_URL}/{path}" in hrefs, path
+    assert sn.REPO_URL in hrefs  # one visible link to the repository itself
+
+
+def test_repo_file_mentions_are_links():
+    """References a reader would click (RESULTS.md, DECISIONS.md, results/, tests/...) are links, not
+    bare <code> (outside the shell commands in <pre>), so they work on Pages."""
+    html = open(os.path.join(DOCS, "index.html"), encoding="utf-8").read()
+    body = re.sub(r"<pre>.*?</pre>", " ", html.split("<main", 1)[1], flags=re.S)
+    for m in re.finditer(r"<code>([^<]*)</code>", body):
+        before = body[max(0, m.start() - 200):m.start()]
+        assert re.search(r"<a href=\"" + re.escape(sn.REPO_URL) + r"[^\"]*\">$", before), \
+            f"<code>{m.group(1)}</code> is not linked"
+
+
+def test_run_section_has_the_clone_command():
+    html = open(os.path.join(DOCS, "index.html"), encoding="utf-8").read()
+    run_sec = html[html.index('<section id="run"'):]
+    run_sec = run_sec[:run_sec.index("</section>")]
+    clone = f"git clone {sn.REPO_URL}.git\ncd {sn.REPO_URL.rsplit('/', 1)[1]}\nuv sync"
+    assert clone in run_sec
+    assert "Clone the repository" not in run_sec
+
+
+@pytest.mark.parametrize("snippet,what", [
+    ('<a href="https://example.com/">elsewhere</a>', "external links must be"),
+    ('<a href="//example.com/x">elsewhere</a>', "external links must be"),
+    (f'<a href="{sn.REPO_URL}/blob/main/NO_SUCH_FILE.md">x</a>', "not a file tracked by git"),
+    (f'<a href="{sn.REPO_URL}/tree/main/RESULTS.md">x</a>', "not a directory holding any file tracked by git"),
+    (f'<a href="{sn.REPO_URL}/blob/main/../outside.md">x</a>', "path leaves the repository"),
+    (f'<a href="{sn.REPO_URL}/issues">x</a>', "external links must be"),
+    (f'<img src="{sn.REPO_URL}/blob/main/assets/demo.gif" alt="x">', "only a plain <a href>"),
+    (f'<link rel="stylesheet" href="{sn.REPO_URL}/blob/main/docs/style.css">', "only a plain <a href>"),
+    ('<img srcset="a.png 1x, https://example.com/b.png 2x" alt="x">', "only a plain <a href>"),
+    ('<a href="mailto:someone@example.com">mail</a>', "external links must be"),
+])
+def test_external_link_rule_fails_check(tmp_path, snippet, what):
+    d = filled(tmp_path)
+    edit(d, "</main>", snippet + "</main>")
+    code, msg = run(d, check=True)
+    assert code == 1 and "external URL not allowed" in msg and what in msg, msg
+
+
+def _git_repo(tmp_path):
+    import subprocess
+    r = tmp_path / "repo"
+    (r / "docs").mkdir(parents=True)
+    (r / "tracked.md").write_text("x")
+    (r / "docs" / "kept.txt").write_text("x")
+    (r / "untracked.md").write_text("x")
+    (r / ".gitignore").write_text("ignored/\n")
+    (r / "ignored").mkdir()
+    (r / "ignored" / "secret.md").write_text("x")
+    subprocess.run(["git", "init", "-q", str(r)], check=True)
+    subprocess.run(["git", "-C", str(r), "add", "tracked.md", "docs/kept.txt", ".gitignore"], check=True)
+    return r
+
+
+@pytest.mark.parametrize("path,ok,what", [
+    ("blob/main/tracked.md", True, ""),
+    ("tree/main/docs", True, ""),
+    ("blob/main/untracked.md", False, "not a file tracked by git"),         # on disk, never added
+    ("blob/main/ignored/secret.md", False, "not a file tracked by git"),    # on disk, gitignored
+    ("tree/main/ignored", False, "not a directory holding any file tracked by git"),
+    ("tree/main/tracked.md", False, "not a directory holding any file tracked by git"),
+])
+def test_repository_links_checked_against_git(tmp_path, path, ok, what):
+    """M7b review: links are checked against git ls-files, not the working tree."""
+    r = _git_repo(tmp_path)
+    probs = sn.external_link_problems(f'<a href="{sn.REPO_URL}/{path}">x</a>', root=str(r))
+    assert (probs == []) if ok else (len(probs) == 1 and what in probs[0]), probs
+
+
+def test_repository_links_fail_clearly_without_git(tmp_path):
+    """No silent fallback to the working tree: outside a git repository the link cannot be verified."""
+    (tmp_path / "RESULTS.md").write_text("x")
+    probs = sn.external_link_problems(f'<a href="{sn.REPO_URL}/blob/main/RESULTS.md">x</a>', root=str(tmp_path))
+    assert len(probs) == 1 and "git ls-files failed" in probs[0], probs
+
+
+@pytest.mark.parametrize("snippet,what", [
+    ('<a href="../RESULTS.md">results</a>', "leaves docs/"),                     # Pages cannot serve it
+    ('<img src="assets/no_such.png" alt="x">', "does not resolve to a file in docs/"),
+    ('<img srcset="assets/demo.gif 1x, ../assets/demo.gif 2x" alt="x">', "leaves docs/"),
+    ('<a href="/etc/passwd">x</a>', "does not resolve to a file in docs/"),
+])
+def test_local_reference_outside_docs_fails_check(tmp_path, snippet, what):
+    d = filled(tmp_path)
+    edit(d, "</main>", snippet + "</main>")
+    code, msg = run(d, check=True)
+    assert code == 1 and "local reference not in docs/" in msg and what in msg, msg
+
+
+@pytest.mark.parametrize("where,css", [
+    ("style.css", "body { background: url(https://example.com/bg.png); }"),
+    ("style.css", "body { background: url('//example.com/bg.png'); }"),
+    ("style.css", 'body { background: url( "\\\\\\\\example.com/bg.png" ); }'),  # CSS "\\\\" is two backslashes
+    ("style.css", "body { background: url(ht\\9 tps://example.com/x.png); }"),   # CSS escape for a tab
+    ("attr", "background: url(https://example.com/bg.png)"),
+    ("inline", "body { background-image: URL(\"https://example.com/x.png\"); }"),
+])
+def test_external_css_url_fails_check(tmp_path, where, css):
+    d = filled(tmp_path)
+    if where == "style.css":
+        (d / "style.css").write_text(css + "\n")
+    elif where == "attr":
+        edit(d, "(see D1).", f'(see D1). <span style="{css}">x</span>')
+    else:
+        edit(d, "</head>", f"<style>{css}</style></head>")
+    code, msg = run(d, check=True)
+    assert code == 1 and "external URL not allowed in CSS" in msg, msg
+
+
+def test_local_css_url_passes(tmp_path):
+    d = filled(tmp_path)
+    (d / "style.css").write_text('a { background: url("assets/demo.gif"); } b { background: url(data:image/png;base64,AA); }\n')
+    code, msg = run(d, check=True)
+    assert code == 0, msg
+
+
+@pytest.mark.parametrize("href", [
+    "\\\\example.com/x",           # backslashes read as slashes: //example.com
+    "/\\example.com/x",             # same
+    "ht&#x09;tps://example.com/",   # tab removed after decoding the character reference
+    "ht&#10;tps://example.com/",    # newline
+    "&#13;https://example.com/",    # carriage return
+    " &#x01;https://example.com/",  # leading control character and space stripped
+    "java&#x09;script:alert(1)",    # any scheme, once normalised
+])
+def test_obfuscated_external_links_fail_check(tmp_path, href):
+    d = filled(tmp_path)
+    edit(d, "</main>", f'<a href="{href}">x</a></main>')
+    code, msg = run(d, check=True)
+    assert code == 1 and "external URL not allowed" in msg, msg
+
+
+def test_repository_links_pass_check(tmp_path):
+    d = filled(tmp_path)
+    edit(d, "</main>", f'<p><a href="{sn.REPO_URL}">repo</a> <a href="{sn.REPO_URL}/blob/main/RESULTS.md">r</a> '
+                       f'<a href="{sn.REPO_URL}/tree/main/results">d</a></p></main>')
+    code, msg = run(d, check=True)
+    assert code == 0, msg
+
+
+# --------------------------------------------------------------------------- M7b: figures and claims
+
+
+def test_svgs_name_and_description(page):
+    """Each figure's title is its accessible name and its desc the description (not both glued into
+    the name); every figure comes as one wide and one narrow variant that the CSS swaps."""
+    svgs = [a for t, a in page.tags if t == "svg"]
+    html = open(os.path.join(DOCS, "index.html"), encoding="utf-8").read()
+    for a in svgs:
+        sid = a["id"]
+        assert a.get("aria-labelledby") == f"{sid}-title", sid
+        assert a.get("aria-describedby") == f"{sid}-desc", sid
+        for part in ("title", "desc"):
+            m = re.search(rf'<{part} id="{sid}-{part}">(.*?)</{part}>', html, re.S)
+            assert m and m.group(1).strip(), f"{sid} has no {part}"
+    ids = sorted(a["id"] for a in svgs)
+    assert ids == ["dr-arch-n", "dr-arch-w", "dr-mg-n", "dr-mg-w"], ids
+    css = open(os.path.join(DOCS, "style.css"), encoding="utf-8").read()
+    assert ".figure svg.dr-fig-narrow, .figure svg.dr-arch-narrow { display: none; }" in css
+    arch = re.search(r'<desc id="dr-arch-w-desc">(.*?)</desc>', html, re.S).group(1)
+    for phrase in ("flashlight view", "encoder", "latent", "filed under the grid cell", "nearby cells",
+                   "predictor", "planner", "position comes from the game", "for drawing only"):
+        assert phrase in arch, phrase
+
+
+def _shown_pct(s: str, word: str) -> int:
+    return int(s) * (1 if word == "smaller" else -1)
+
+
+def test_memory_gain_advantage_is_difference_of_shown_values():
+    """Section 5(c): every displayed advantage equals displayed memory % minus displayed no-memory %,
+    with the per-model values read from the figure's own tooltips on the page."""
+    html = open(os.path.join(DOCS, "index.html"), encoding="utf-8").read()
+    fig = re.search(r"<svg id=\"dr-mg-w\".*?</svg>", html, re.S).group(0)
+    shown = {}
+    for m in re.finditer(r"<title>(memory model|no-memory model), (\S+) steps since last here: error (\d+)% "
+                         r"(smaller|larger) than", fig):
+        shown.setdefault(m.group(2), {})[m.group(1)] = _shown_pct(m.group(3), m.group(4))
+    assert len(shown) == 6 and all(len(v) == 2 for v in shown.values()), shown
+    diff = {b: v["memory model"] - v["no-memory model"] for b, v in shown.items()}
+    tok = dict(re.findall(r"<!--n:([a-z_]+)-->(.*?)<!--/n-->", html))
+    bins = list(shown)
+    assert tok["mg_first_bin"] == bins[0] and tok["mg_second_bin"] == bins[1]
+    assert tok["mg_adv_first_bin_pts"] == str(diff[bins[0]])
+    assert tok["mg_adv_second_bin_pts"] == str(diff[bins[1]])
+    rest = [diff[b] for b in bins[2:]]
+    lo, hi = min(rest), max(rest)
+    assert tok["mg_adv_after_second_pts"] == (str(lo) if lo == hi else f"{lo}–{hi}")
+    reg = sn._load_module(REAL_REG, "_reg_for_adv")
+    for b in reg.load("memory_gain")["main"]:
+        assert reg.mg_adv_shown(b) == diff[b.replace("-", "–")], b
+
+
+def test_ablation_reading_sentence_matches_table():
+    """The sentence under the probe table ("top row below the bottom row", "rugs back to the untrained
+    level", "key only part of the way") must stay true of results/ablation_pure_jepa_memory.json."""
+    reg = sn._load_module(REAL_REG, "_reg_for_abl")
+    cp = reg.load("ablation_pure_jepa_memory")["content_probes"]
+    pure, epi, rand = cp[reg._ABL_PURE], cp[reg._ABL_EPI], cp[reg._ABL_RAND]
+    for probe in ("linear", "mlp"):
+        for metric in ("key_in_view", "rug_present_inner8"):
+            assert pure[probe][metric] < rand[probe][metric], (probe, metric)  # top row below bottom row
+        k = "key_in_view"
+        assert pure[probe][k] < epi[probe][k] < rand[probe][k], probe  # key: only part of the way
+        r = "rug_present_inner8"
+        assert abs(round(100 * epi[probe][r]) - round(100 * rand[probe][r])) <= 1, probe  # rugs: level, as shown
+    html = open(os.path.join(DOCS, "index.html"), encoding="utf-8").read()
+    assert "the content term brings the rugs back to the untrained level and the key only part of the way" in html
 
 
 def test_css_tokens_light_and_dark():

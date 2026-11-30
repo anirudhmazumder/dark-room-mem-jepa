@@ -44,7 +44,20 @@ reports what is missing) before they exist.
 6. a ``TODO-`` placeholder marker is still on the page (unless ``--allow-todo``);
 7. ``docs/game_levels.js`` (the rooms of the "Play it yourself" panel) is missing or
    differs from what ``scripts/site_game_levels.py`` exports from the Python game now.
-   Fill regenerates it.
+   Fill regenerates it;
+8. a URL on the page points outside ``docs/`` other than through the one allowed form
+   (see ``external_link_problems``): a plain ``<a href>`` to ``REPO_URL`` itself or to
+   ``REPO_URL/blob/main/<file>`` (a file tracked by git, per ``git ls-files``) /
+   ``REPO_URL/tree/main/<dir>`` (a prefix of at least one tracked file). Nothing may be
+   loaded from any external host (``src``, ``srcset``, ``<link href>`` and the like stay
+   local), and no CSS ``url(...)`` (inline ``style=""``, ``<style>``, ``docs/*.css``) may be
+   external. URLs are normalised as a browser does before they are judged
+   (``browser_url``: character references decoded, tab/newline/CR removed, surrounding
+   spaces and control characters stripped, backslashes read as slashes), so
+   ``ht&#x09;tps://…`` and ``\\\\host`` are external too;
+9. a local ``href``/``src``/``srcset`` (not ``#…``, not ``data:``) does not resolve to a
+   file inside ``docs/`` (``local_ref_problems``), e.g. ``../RESULTS.md``, which GitHub
+   Pages cannot serve.
 """
 
 from __future__ import annotations
@@ -69,6 +82,11 @@ DEFAULT_FIGURES = os.path.join(ROOT, "scripts", "site_figures.py")
 DEFAULT_GIF = os.path.join(ROOT, "assets", "demo.gif")
 DEFAULT_LEVELS = os.path.join(ROOT, "scripts", "site_game_levels.py")
 LEVELS_JS = "game_levels.js"
+
+# The public repository. GitHub Pages serves only docs/, so a reader who clicks a reference to
+# RESULTS.md, DECISIONS.md, results/, scripts/ or tests/ must land here. The only external
+# link target the page may use (see ``external_link_problems``); nothing is ever loaded from it.
+REPO_URL = "https://github.com/anirudhmazumder/dark-room-mem-jepa"
 
 # Blocks the page structure needs: the GIF caption (hero), the architecture diagram
 # (how it works), the task-success table and the memory-gain figure (results).
@@ -446,6 +464,156 @@ def forbidden_words(text: str) -> list[str]:
     return hits
 
 
+# --------------------------------------------------------------------------- external links
+
+# Attributes that hold a URL (a link or a resource the browser loads).
+URL_ATTRS = ("href", "src", "srcset", "action", "formaction", "data", "poster", "background", "cite",
+             "xlink:href", "manifest", "ping")
+_SCHEME_RE = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|//)", re.I)
+
+
+def browser_url(url: str) -> str:
+    """A URL as a browser reads it (WHATWG URL parsing), after the HTML parser has decoded character
+    references: tab, newline and carriage return are removed anywhere, leading and trailing C0
+    control characters and spaces are stripped, and a backslash counts as a slash (so ``\\\\host``
+    is ``//host``)."""
+    u = re.sub(r"[\t\n\r]", "", url)
+    u = u.strip("".join(chr(c) for c in range(0x21)))
+    return u.replace("\\", "/")
+
+
+def is_external(url: str) -> bool:
+    """True for anything with a scheme or a ``//`` (network-path) prefix, after ``browser_url``."""
+    return bool(_SCHEME_RE.match(browser_url(url)))
+
+
+class _UrlCollector(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)  # also decodes character references in attribute values
+        self.urls: list[tuple[str, str, str]] = []  # (tag, attribute, url as written, decoded)
+
+    def handle_starttag(self, tag, attrs):
+        for k, v in attrs:
+            if k in URL_ATTRS and v is not None:
+                parts = [p.strip().split()[0] for p in v.split(",") if p.strip()] if k == "srcset" else [v]
+                self.urls += [(tag, k, p) for p in parts]
+
+
+def page_urls(html: str) -> list[tuple[str, str, str]]:
+    """(tag, attribute, url) for every URL-valued attribute on the page (comments ignored). The url has
+    its character references decoded; pass it through ``browser_url`` before judging it."""
+    p = _UrlCollector()
+    p.feed(re.sub(r"<!--.*?-->", " ", html, flags=re.S))
+    p.close()
+    return p.urls
+
+
+class GitUnavailable(RuntimeError):
+    pass
+
+
+_TRACKED: dict[str, frozenset[str]] = {}
+
+
+def tracked_files(root: str = ROOT) -> frozenset[str]:
+    """Paths (relative, with /) of the files git tracks under ``root`` (``git ls-files``), cached.
+    Raises ``GitUnavailable`` with a clear message if git cannot answer; never falls back to the
+    working tree, which may hold untracked or ignored files that 404 on GitHub."""
+    root = os.path.abspath(root)
+    if root not in _TRACKED:
+        import subprocess
+        try:
+            r = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True, timeout=60)
+        except (OSError, subprocess.SubprocessError) as e:
+            raise GitUnavailable(f"cannot run git ls-files in {root} ({type(e).__name__}: {e}); repository links "
+                                 f"are checked against tracked files and cannot be verified without git") from e
+        if r.returncode != 0:
+            raise GitUnavailable(f"git ls-files failed in {root}: {r.stderr.decode(errors='replace').strip()}; "
+                                 f"repository links are checked against tracked files and cannot be verified")
+        _TRACKED[root] = frozenset(f for f in r.stdout.decode("utf-8", errors="replace").split("\0") if f)
+    return _TRACKED[root]
+
+
+def external_link_problems(html: str, root: str = ROOT) -> list[str]:
+    """Problems with URLs that leave docs/. Allowed: ``data:`` URIs (nothing is fetched) and a plain
+    ``<a href>`` to ``REPO_URL``, ``REPO_URL/blob/main/<file>`` with <file> tracked by git under
+    ``root``, or ``REPO_URL/tree/main/<dir>`` with <dir> a prefix of at least one tracked file.
+    Anything else that is external after ``browser_url`` is refused, and so is any external URL in an
+    attribute that loads a resource. If git cannot list the tracked files, that is reported as a
+    problem (the links cannot be verified)."""
+    from urllib.parse import unquote
+    import posixpath
+    bad = []
+    tracked = None
+    for tag, attr, url in page_urls(html):
+        u = browser_url(url)
+        if not is_external(u) or u.lower().startswith("data:"):
+            continue
+        where = f"<{tag} {attr}={url!r}>"
+        if not (tag == "a" and attr == "href"):
+            bad.append(f"{where}: only a plain <a href> may point outside docs/, and nothing may be loaded from it")
+            continue
+        if u in (REPO_URL, REPO_URL + "/"):
+            continue
+        m = re.fullmatch(re.escape(REPO_URL) + r"/(blob|tree)/main/([^?#]+)(#[^?]*)?", u)
+        if not m:
+            bad.append(f"{where}: external links must be {REPO_URL} or {REPO_URL}/blob/main/<file> "
+                       f"or {REPO_URL}/tree/main/<dir>")
+            continue
+        kind, raw = m.group(1), unquote(m.group(2)).rstrip("/")
+        path = posixpath.normpath(raw)
+        if path != raw or path.startswith("../") or path in ("..", ".") or path.startswith("/"):
+            bad.append(f"{where}: path leaves the repository or is not in normal form")
+            continue
+        if tracked is None:
+            try:
+                tracked = tracked_files(root)
+            except GitUnavailable as e:
+                return bad + [f"{where}: {e}"]
+        if kind == "blob" and path not in tracked:
+            bad.append(f"{where}: {path} is not a file tracked by git (git ls-files), so it would 404 on GitHub")
+        elif kind == "tree" and not any(f.startswith(path + "/") for f in tracked):
+            bad.append(f"{where}: {path} is not a directory holding any file tracked by git (git ls-files)")
+    return bad
+
+
+def local_ref_problems(html: str, docs: str) -> list[str]:
+    """Local ``href``/``src``/``srcset`` values (not ``#…``, not ``data:``, not external) that do not
+    resolve to a file inside ``docs`` (GitHub Pages serves only that folder)."""
+    from urllib.parse import unquote
+    bad = []
+    root = os.path.normpath(os.path.abspath(docs))
+    for tag, attr, url in page_urls(html):
+        if attr not in ("href", "src", "srcset"):
+            continue
+        u = browser_url(url)
+        if not u or u.startswith("#") or is_external(u):
+            continue
+        path = unquote(u.split("#")[0].split("?")[0])
+        full = os.path.normpath(os.path.join(root, path.lstrip("/") if path.startswith("/") else path))
+        where = f"<{tag} {attr}={url!r}>"
+        if not full.startswith(root + os.sep):
+            bad.append(f"{where}: leaves docs/ (GitHub Pages serves only docs/; link to {REPO_URL} instead)")
+        elif not os.path.isfile(full):
+            bad.append(f"{where}: does not resolve to a file in docs/")
+    return bad
+
+
+_CSS_URL_RE = re.compile(r"""(?<![\w-])url\(\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^)]*))\s*\)""", re.I | re.S)
+
+
+def css_url_problems(css: str) -> list[str]:
+    """External URLs in CSS ``url(...)`` (escapes decoded, normalised like ``browser_url``)."""
+    css = re.sub(r"/\*.*?\*/", " ", css, flags=re.S)
+    bad = []
+    for m in _CSS_URL_RE.finditer(css):
+        raw = next(g for g in m.groups() if g is not None)
+        u = _css_unescape(raw)
+        if is_external(u) and not browser_url(u).lower().startswith("data:"):
+            bad.append(f"url({raw.strip()[:100]!r}) loads from outside docs/")
+    return bad
+
+
 # --------------------------------------------------------------------------- assets
 
 
@@ -553,8 +721,12 @@ def run(docs: str = DEFAULT_DOCS, registry: str = DEFAULT_REGISTRY, figures: str
             errors.append(f"digit in CSS content: string in {where} not in ALLOWED_LITERALS: {line[:160]!r}")
         for problem in css_display_problems(css):
             errors.append(f"CSS in {where} shows text the digit scan cannot read: {problem}")
+        for problem in css_url_problems(css):
+            errors.append(f"external URL not allowed in CSS in {where}: {problem}")
     errors += [f"forbidden word {h} (CSS content:)" for h in forbidden_words("\n".join(css_text))]
     errors += [f"forbidden word {h}" for h in forbidden_words(visible_text(filled, keep_generated=True))]
+    errors += [f"external URL not allowed: {p}" for p in external_link_problems(filled)]
+    errors += [f"local reference not in docs/: {p}" for p in local_ref_problems(filled, docs)]
     if not allow_todo:
         for m in sorted(set(TODO_RE.findall(filled))):
             errors.append(f"placeholder marker {m} still on the page")
