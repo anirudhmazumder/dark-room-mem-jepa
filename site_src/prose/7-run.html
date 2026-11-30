@@ -1,0 +1,15 @@
+<p>Everything runs on an M1 MacBook Air with 8 GB of memory. Clone the repository, then from its folder:</p>
+<pre><code>uv sync                     # installs Python 3.11 and the packages
+uv run python -m demo.run   # opens the live window</code></pre>
+<p>The trained models (about 8 MB) are included, so nothing needs training before you start.</p>
+<ul class="controls">
+<li><kbd>M</kbd> switches between the memory agent and the no-memory agent. Both watch every step from the start; <kbd>M</kbd> chooses which one is in control. Nothing is copied between them.</li>
+<li><kbd>R</kbd> goes to the next room.</li>
+<li><kbd>Space</kbd> pauses.</li>
+<li><kbd>Esc</kbd> quits.</li>
+</ul>
+<p>Other commands:</p>
+<pre><code>uv run python -m game.play    # play the game yourself (arrow keys)
+uv run python -m demo.record  # re-make the GIF
+bash scripts/run_all.sh       # rebuild everything from scratch</code></pre>
+<p>The full rebuild takes about 30 minutes and overwrites the included models. Every number on this page is generated from <code>results/</code>; <code>RESULTS.md</code> has the full tables and <code>DECISIONS.md</code> every judgment call.</p>

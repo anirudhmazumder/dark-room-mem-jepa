@@ -1,0 +1,15 @@
+<h3>Does it get back to the key?</h3>
+<p>Each test episode starts with the key in view. A random walk, the same for every agent, takes the agent away until the key has been out of view for at least <!--n:out_of_view_min-->5<!--/n--> steps. Then the agent has <!--n:return_steps-->40<!--/n--> steps to step onto the key. The test rooms were never used for training.</p>
+<!-- BEGIN GENERATED: task_table -->
+<!-- END GENERATED: task_table -->
+<p class="takeaway">With memory, the agent reached the key <!--n:succ_gap_on_none_pts-->51<!--/n--> percentage points more often than the no-memory agent, and the intervals do not overlap.</p>
+<p>The no-memory model is the fair baseline: the memory model with its memory emptied runs in a setting it never saw in training.</p>
+<h3>Does memory help it predict?</h3>
+<p>The second test leaves the planner out. On logged walks it compares prediction error on steps that re-enter a place seen before with time-matched steps that enter a new place. The memory gain is the first-visit error minus the revisit error: positive means the model remembers.</p>
+<figure class="chart">
+<!-- BEGIN GENERATED: fig_memory_gain -->
+<!-- END GENERATED: fig_memory_gain -->
+<figcaption>Relative memory gain (memory gain divided by the first-visit error) by detour length, for the memory model and the no-memory model, with <!--n:ci_level-->95%<!--/n--> intervals.</figcaption>
+</figure>
+<p class="takeaway">Walking back into a known place, the memory model's prediction error drops by <!--n:mg_epi_rel_range-->77–78%<!--/n--> compared with a new place (<!--n:mg_epi_E_rev-->0.034<!--/n--> against <!--n:mg_epi_E_ctrl-->0.155<!--/n-->) at every detour from <!--n:mg_min_detour-->3<!--/n--> to <!--n:mg_max_detour-->41+<!--/n--> steps; for the no-memory model the drop is between <!--n:mg_none_rel_min-->−6%<!--/n--> and <!--n:mg_none_rel_max-->+3%<!--/n-->, which is about nothing.</p>
+<p>Two controls check the measurement itself. Copying the last latent, which cannot remember anything, gives a memory gain between <!--n:copy_last_mg_min-->−0.113<!--/n--> and <!--n:copy_last_mg_max-->−0.055<!--/n-->: about zero, slightly against memory. An oracle that peeks at the cell the agent is about to enter and returns the latent stored there gives <!--n:oracle_mg_range-->1.88–1.91<!--/n-->.</p>

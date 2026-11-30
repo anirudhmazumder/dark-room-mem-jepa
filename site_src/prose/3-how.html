@@ -1,0 +1,19 @@
+<p>The agent's brain is a small JEPA-style world model with <!--n:params-->780,299<!--/n--> parameters, trained from pixels on a laptop in minutes. JEPA (joint-embedding predictive architecture) means the model learns by predicting in latent space: it predicts a compact summary of the next view, not the next view's pixels.</p>
+<figure class="diagram">
+<!-- FIGURE: architecture -->
+<figcaption>Each view becomes a latent, filed under the agent's grid cell. The predictor reads nearby cells; the planner imagines several futures and scores them with the key detector.</figcaption>
+</figure>
+<dl class="parts">
+<dt>Encoder</dt>
+<dd>A small convolutional network turns the 20×20-pixel flashlight view into a latent: a list of <!--n:z_dim-->64<!--/n--> numbers that summarises the view.</dd>
+<dt>Predictor</dt>
+<dd>A <!--n:pred_layers-->2<!--/n-->-layer transformer takes the last <!--n:context_frames-->2<!--/n--> latents, an action and the memory tokens, and predicts the next latent.</dd>
+<dt>Memory</dt>
+<dd>Every latent is filed under the grid cell where the agent was standing, one slot per cell; a newer view replaces the older one. When predicting, the agent reads back the slots within <!--n:mem_read_radius-->2<!--/n--> steps of its cell (at most <!--n:mem_read_slots-->13<!--/n-->).</dd>
+<dt>Planner</dt>
+<dd>Before every step the agent imagines <!--n:plan_population-->64<!--/n--> possible <!--n:plan_horizon-->12<!--/n-->-step futures with its predictor, refines them in <!--n:plan_iters-->2<!--/n--> rounds of the cross-entropy method (keep the best, resample around them), and scores each by how strongly a small key detector says "standing on the key". It takes the first step of the best future and plans again. While imagining, memory is read at the imagined position.</dd>
+<dt>Training</dt>
+<dd>Next-latent prediction error, plus a short <!--n:rollout_k-->3<!--/n-->-step rollout error, plus SIGReg, a penalty that pushes latents toward a standard Gaussian so they cannot collapse to a constant, plus a small content term (see what we learned).</dd>
+<dt>For drawing only</dt>
+<dd>The "what it remembers" panel uses a decoder trained afterwards on frozen latents, with true cell contents of training rooms as labels. It never trains or steers the agent.</dd>
+</dl>
